@@ -1,10 +1,10 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
-import { GRID_COLS, GRID_ROWS, METAL_META, METALS } from './constants.js';
+import { BLOCK_COLORS, GRID_COLS, GRID_ROWS } from './constants.js';
 import {
   createBarrierTexture,
+  createBlockMaterials,
   createChamberBackplateTexture,
-  createMetalMaterials,
   createStudioEnvMap,
   createWaterShaderMaterial,
 } from './Materials.js';
@@ -19,7 +19,7 @@ export class SceneManager {
     this.container = container;
 
     this.scene = new THREE.Scene();
-    this.scene.background = new THREE.Color(0x0a0f16);
+    this.scene.background = new THREE.Color(0xcceeff);
 
     this.camera = new THREE.PerspectiveCamera(36, 1, 0.1, 120);
     this.baseCamPos = new THREE.Vector3(0, 0.7, 28);
@@ -32,21 +32,21 @@ export class SceneManager {
     });
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 1.18;
+    this.renderer.toneMappingExposure = 1.08;
     this.container.appendChild(this.renderer.domElement);
 
-    // Procedural studio reflection map so brushed metals gleam realistically
     this.envRenderTarget = createStudioEnvMap(this.renderer);
     this.scene.environment = this.envRenderTarget.texture;
 
     this.boardGroup = new THREE.Group();
     this.scene.add(this.boardGroup);
 
-    this.blockGeometry = new RoundedBoxGeometry(0.92, 0.92, 0.92, 3, 0.1);
-    this.ghostGeometry = new RoundedBoxGeometry(0.84, 0.84, 0.84, 2, 0.09);
+    this.blockGeometry = new RoundedBoxGeometry(0.93, 0.93, 0.93, 3, 0.13);
+    this.ghostGeometry = new RoundedBoxGeometry(0.84, 0.84, 0.84, 2, 0.1);
 
-    const { materials, ghostMaterials, textures } = createMetalMaterials();
+    const { materials, chargedMaterials, ghostMaterials, textures } = createBlockMaterials();
     this.materials = materials;
+    this.chargedMaterials = chargedMaterials;
     this.ghostMaterials = ghostMaterials;
     this.ownedTextures = textures;
 
@@ -65,28 +65,33 @@ export class SceneManager {
     this.cellVisuals = new Map();
     this.bubbleTimer = 0;
     this.foamTimer = 0;
+    this.glintTimer = 0;
     this.currentWaterRows = 0;
     this.frozenLerp = 0;
     this.urgencyLerp = 0;
+
+    // Juicy active-piece spring animations
+    this.spawnPopTimer = 0;
+    this.rotateBounce = 0;
+
     this._projVec = new THREE.Vector3();
 
     this.resize();
   }
 
   #initLights() {
-    const hemiLight = new THREE.HemisphereLight(0xe4f0ff, 0x162231, 0.95);
+    const hemiLight = new THREE.HemisphereLight(0xffffff, 0x7fd4ff, 1.15);
     this.scene.add(hemiLight);
 
-    const keyLight = new THREE.DirectionalLight(0xfff6eb, 1.5);
+    const keyLight = new THREE.DirectionalLight(0xfffaf0, 1.25);
     keyLight.position.set(7, 15, 18);
     this.scene.add(keyLight);
 
-    const rimLight = new THREE.DirectionalLight(0x58c4ff, 0.95);
-    rimLight.position.set(-10, -8, 12);
-    this.scene.add(rimLight);
+    const fillLight = new THREE.DirectionalLight(0x9be6ff, 0.65);
+    fillLight.position.set(-10, -4, 14);
+    this.scene.add(fillLight);
 
-    // Subtle cool aquatic uplight from inside the bottom tank
-    this.tankLight = new THREE.PointLight(0x28b8ff, 2.2, 16, 1.6);
+    this.tankLight = new THREE.PointLight(0x4be2ff, 1.4, 15, 1.5);
     this.tankLight.position.set(0, -8.5, 2.2);
     this.scene.add(this.tankLight);
   }
@@ -94,15 +99,15 @@ export class SceneManager {
   #buildBoardFrame() {
     const backplateGeo = new THREE.BoxGeometry(GRID_COLS + 0.16, GRID_ROWS + 0.16, 0.22);
     const backplateMat = new THREE.MeshStandardMaterial({
-      color: 0x0e141d,
-      roughness: 0.78,
-      metalness: 0.28,
+      color: 0xd9f2ff,
+      roughness: 0.4,
+      metalness: 0.05,
     });
     const backplate = new THREE.Mesh(backplateGeo, backplateMat);
     backplate.position.set(0, 0, -0.64);
     this.boardGroup.add(backplate);
 
-    // Single-draw-call 10x20 recessed grid panel (saves 199 WebGL draw calls per frame on mobile!)
+    // Single-draw-call sunlit sky-blue chamber grid
     const gridTex = createChamberBackplateTexture(GRID_COLS, GRID_ROWS);
     this.ownedTextures.push(gridTex);
     const gridPlane = new THREE.Mesh(
@@ -112,14 +117,14 @@ export class SceneManager {
     gridPlane.position.set(0, 0, -0.51);
     this.boardGroup.add(gridPlane);
 
-    // Brushed steel chamber rails
+    // Crisp glossy pearl-white & sky-blue rounded frame rails
     const frameMat = new THREE.MeshStandardMaterial({
-      color: 0x324052,
-      roughness: 0.34,
-      metalness: 0.76,
+      color: 0xf4fbff,
+      roughness: 0.24,
+      metalness: 0.12,
     });
 
-    const railThickness = 0.38;
+    const railThickness = 0.4;
     const railDepth = 1.32;
 
     const sideGeo = new RoundedBoxGeometry(
@@ -127,7 +132,7 @@ export class SceneManager {
       GRID_ROWS + railThickness * 2,
       railDepth,
       2,
-      0.06
+      0.08
     );
     const leftRail = new THREE.Mesh(sideGeo, frameMat);
     leftRail.position.set(-(GRID_COLS / 2 + railThickness / 2), 0, -0.02);
@@ -142,25 +147,25 @@ export class SceneManager {
       railThickness,
       railDepth,
       2,
-      0.06
+      0.08
     );
     const bottomRail = new THREE.Mesh(bottomGeo, frameMat);
     bottomRail.position.set(0, -(GRID_ROWS / 2 + railThickness / 2), -0.02);
     this.boardGroup.add(bottomRail);
 
-    // Etched 1m depth ruler tick marks along inner left/right steel walls
+    // Crisp sky-blue 1m / 5m depth ruler tick marks along inner walls
     const tickMatMinor = new THREE.MeshBasicMaterial({
-      color: 0x6783a3,
+      color: 0x5ab2e6,
       transparent: true,
-      opacity: 0.45,
+      opacity: 0.52,
     });
     const tickMatMajor = new THREE.MeshBasicMaterial({
-      color: 0x9fd8ff,
+      color: 0x0c7ec4,
       transparent: true,
-      opacity: 0.78,
+      opacity: 0.85,
     });
-    const minorGeo = new THREE.BoxGeometry(0.16, 0.035, 0.05);
-    const majorGeo = new THREE.BoxGeometry(0.28, 0.055, 0.05);
+    const minorGeo = new THREE.BoxGeometry(0.16, 0.04, 0.05);
+    const majorGeo = new THREE.BoxGeometry(0.28, 0.06, 0.05);
 
     for (let m = 1; m < GRID_ROWS; m++) {
       const isMajor = m % 5 === 0;
@@ -177,14 +182,14 @@ export class SceneManager {
       this.boardGroup.add(rightTick);
     }
 
-    // Top ceiling danger rail
-    const topGeo = new RoundedBoxGeometry(GRID_COLS + railThickness * 2, 0.24, 0.78, 2, 0.05);
+    // Top ceiling bar (sunny sky blue normally, pulsing coral-red in danger!)
+    const topGeo = new RoundedBoxGeometry(GRID_COLS + railThickness * 2, 0.24, 0.78, 2, 0.06);
     this.topRailMat = new THREE.MeshStandardMaterial({
-      color: 0x55677f,
+      color: 0x4db5f0,
       emissive: new THREE.Color(0x000000),
       emissiveIntensity: 0,
-      roughness: 0.32,
-      metalness: 0.72,
+      roughness: 0.25,
+      metalness: 0.15,
     });
     const topRail = new THREE.Mesh(topGeo, this.topRailMat);
     topRail.position.set(0, GRID_ROWS / 2 + 0.14, 0.02);
@@ -192,12 +197,12 @@ export class SceneManager {
   }
 
   #buildHydraulicsMeshes() {
-    // 1. Twin chrome hydraulic piston rods visible through the translucent shader water
+    // 1. Gleaming chrome hydraulic rods visible through the sunlit crystal water
     const rodGeo = new THREE.CylinderGeometry(0.17, 0.17, 1, 14);
     const rodMat = new THREE.MeshStandardMaterial({
-      color: 0xcfe2f5,
-      roughness: 0.16,
-      metalness: 0.94,
+      color: 0xeaf6ff,
+      roughness: 0.15,
+      metalness: 0.85,
     });
     this.leftRod = new THREE.Mesh(rodGeo, rodMat);
     this.leftRod.position.set(-2.9, -10, -0.22);
@@ -207,44 +212,44 @@ export class SceneManager {
     this.rightRod.position.set(2.9, -10, -0.22);
     this.boardGroup.add(this.rightRod);
 
-    // 2. Custom GLSL Pressurized Water Volume (strictly below the metal slab bottom!)
+    // 2. Custom GLSL Tropical Crystal Lagoon Water Shader
     const waterGeo = new THREE.BoxGeometry(GRID_COLS - 0.06, 1, 0.94);
     this.waterMat = createWaterShaderMaterial();
     this.waterMesh = new THREE.Mesh(waterGeo, this.waterMat);
     this.waterMesh.position.set(0, -10, -0.02);
     this.boardGroup.add(this.waterMesh);
 
-    // 3. Heavy Industrial Metal Barrier Slab with hazard-chevron texture + glowing status bar
+    // 3. Cheerful Buoyant Arcade Platform Deck with sunny stripe trim + LED strip
     this.pistonGroup = new THREE.Group();
     const barrierTex = createBarrierTexture();
     this.ownedTextures.push(barrierTex);
 
-    const slabGeo = new RoundedBoxGeometry(GRID_COLS - 0.02, 0.44, 1.2, 2, 0.06);
+    const slabGeo = new RoundedBoxGeometry(GRID_COLS - 0.02, 0.44, 1.2, 2, 0.08);
     const slabMat = new THREE.MeshStandardMaterial({
       map: barrierTex,
-      roughness: 0.34,
-      metalness: 0.78,
+      roughness: 0.24,
+      metalness: 0.14,
     });
     const slab = new THREE.Mesh(slabGeo, slabMat);
     this.pistonGroup.add(slab);
 
-    const stripGeo = new THREE.BoxGeometry(GRID_COLS - 0.55, 0.1, 0.08);
+    const stripGeo = new THREE.BoxGeometry(GRID_COLS - 0.55, 0.11, 0.08);
     this.pistonStripMat = new THREE.MeshStandardMaterial({
-      color: 0x3ab6ff,
-      emissive: new THREE.Color(0x2194e6),
-      emissiveIntensity: 0.95,
-      roughness: 0.2,
+      color: 0x0ea5e9,
+      emissive: new THREE.Color(0x0ea5e9),
+      emissiveIntensity: 0.65,
+      roughness: 0.18,
     });
     const strip = new THREE.Mesh(stripGeo, this.pistonStripMat);
-    strip.position.set(0, 0.05, 0.58);
+    strip.position.set(0, 0.06, 0.58);
     this.pistonGroup.add(strip);
 
-    // Twin machined hydraulic guide clamps on the left/right rails
-    const collarGeo = new RoundedBoxGeometry(0.32, 0.58, 1.28, 2, 0.05);
+    // Glossy turquoise side guide caps
+    const collarGeo = new RoundedBoxGeometry(0.32, 0.58, 1.28, 2, 0.07);
     const collarMat = new THREE.MeshStandardMaterial({
-      color: 0x6c7f98,
-      roughness: 0.26,
-      metalness: 0.88,
+      color: 0x26aef2,
+      roughness: 0.22,
+      metalness: 0.18,
     });
     const leftCollar = new THREE.Mesh(collarGeo, collarMat);
     leftCollar.position.set(-(GRID_COLS / 2 - 0.04), 0, 0);
@@ -259,14 +264,14 @@ export class SceneManager {
 
   #initMeshPools() {
     for (let i = 0; i < BLOCK_POOL_SIZE; i++) {
-      const mesh = new THREE.Mesh(this.blockGeometry, this.materials[METALS.BRONZE]);
+      const mesh = new THREE.Mesh(this.blockGeometry, this.materials.I);
       mesh.visible = false;
       this.boardGroup.add(mesh);
       this.blockPool.push(mesh);
     }
 
     for (let i = 0; i < GHOST_POOL_SIZE; i++) {
-      const mesh = new THREE.Mesh(this.ghostGeometry, this.ghostMaterials[METALS.BRONZE]);
+      const mesh = new THREE.Mesh(this.ghostGeometry, this.ghostMaterials.I);
       mesh.visible = false;
       this.boardGroup.add(mesh);
       this.ghostPool.push(mesh);
@@ -277,8 +282,8 @@ export class SceneManager {
         color: 0xffffff,
         emissive: new THREE.Color(0x000000),
         emissiveIntensity: 0,
-        roughness: 0.3,
-        metalness: 0.72,
+        roughness: 0.2,
+        metalness: 0.1,
         transparent: true,
         opacity: 1,
       });
@@ -297,10 +302,6 @@ export class SceneManager {
     };
   }
 
-  /**
-   * Projects the vertical center of the current water zone to CSS pixels inside container
-   * so the diegetic meter badge (e.g. "4.0 m") floats smoothly right on top of the water!
-   */
   getWaterHudPosition() {
     const floorY = -GRID_ROWS / 2;
     const pistonBottomY = floorY + this.currentWaterRows - 0.44;
@@ -320,96 +321,119 @@ export class SceneManager {
     this.shakeIntensity = Math.min(0.45, Math.max(this.shakeIntensity, amount));
   }
 
-  #spawnExitBlock(x, y, metal, waterRows) {
+  triggerSpawnPop() {
+    this.spawnPopTimer = 0.18;
+  }
+
+  triggerRotateBounce() {
+    this.rotateBounce = 1.0;
+  }
+
+  triggerHardDropTrail(cellsBefore, cellsAfter, waterRows) {
+    if (!cellsBefore || !cellsAfter) return;
+    for (let i = 0; i < cellsBefore.length; i++) {
+      const a = cellsBefore[i];
+      const b = cellsAfter[i];
+      if (!a || !b) continue;
+      const startPos = this.gridToWorld(a.x, a.y, waterRows, 0);
+      const endPos = this.gridToWorld(b.x, b.y, waterRows, 0);
+      const hex = BLOCK_COLORS[a.colorKey]?.color ?? 0x10c8e8;
+      this.particles.emitDropTrail(endPos.x, startPos.y, endPos.y, hex);
+    }
+  }
+
+  #spawnExitBlock(x, y, colorKey, waterRows, staggerDelay = 0) {
     const mesh = this.fxPool.find((m) => !m.visible);
     if (!mesh) return;
 
-    const pos = this.gridToWorld(x, y, waterRows, 0.08);
-    const meta = METAL_META[metal] ?? METAL_META[METALS.BRONZE];
+    const pos = this.gridToWorld(x, y, waterRows, 0.12);
+    const meta = BLOCK_COLORS[colorKey] ?? BLOCK_COLORS.I;
 
     mesh.position.set(pos.x, pos.y, pos.z);
     mesh.rotation.set(0, 0, 0);
     mesh.scale.set(1, 1, 1);
 
     mesh.material.color.setHex(meta.color);
-    mesh.material.emissive.setHex(0xfff1cc);
-    mesh.material.emissiveIntensity = 0.72;
+    mesh.material.emissive.setHex(0xffffff);
+    mesh.material.emissiveIntensity = 0.55;
     mesh.material.opacity = 1;
     mesh.visible = true;
 
     this.activeFx.push({
       mesh,
+      delay: staggerDelay,
       age: 0,
-      duration: 0.32,
-      spinX: (Math.random() - 0.5) * 7,
-      spinY: (Math.random() - 0.5) * 7,
-      vx: (Math.random() - 0.5) * 1.8,
-      vy: 1.0 + Math.random() * 1.2,
-      vz: 2.8 + Math.random() * 1.5,
+      duration: 0.36,
+      spinX: (Math.random() - 0.5) * 9,
+      spinY: (Math.random() - 0.5) * 9,
+      vx: (Math.random() - 0.5) * 2.4,
+      vy: 1.8 + Math.random() * 1.8,
+      vz: 3.0 + Math.random() * 1.6,
     });
   }
 
   triggerLockEffect(lockedCells, waterRows, isHardDrop = false) {
-    let maxWeight = 1.0;
+    let anyCharged = false;
 
     for (const cell of lockedCells) {
-      const weight = METAL_META[cell.metal]?.weight ?? 1.0;
-      if (weight > maxWeight) maxWeight = weight;
+      if (cell.charged) anyCharged = true;
+      const meta = BLOCK_COLORS[cell.colorKey] ?? BLOCK_COLORS.I;
 
       this.cellVisuals.set(cell.id, {
         gridY: cell.y,
-        squash: isHardDrop ? 0.16 + weight * 0.06 : 0.1 + weight * 0.04,
+        squash: isHardDrop ? 0.34 : 0.2,
       });
 
-      if (isHardDrop || weight >= 2.2) {
-        const pos = this.gridToWorld(cell.x, cell.y, waterRows, 0);
-        this.particles.emitMetalImpact(pos.x, pos.y, weight >= 2.2);
-      }
+      const pos = this.gridToWorld(cell.x, cell.y, waterRows, 0);
+      this.particles.emitBlockImpact(pos.x, pos.y, meta.color, cell.charged, isHardDrop);
     }
 
     if (isHardDrop) {
-      this.addScreenShake(maxWeight >= 2.2 ? 0.24 : 0.13);
-    } else if (maxWeight >= 2.2) {
+      this.addScreenShake(anyCharged ? 0.22 : 0.14);
+    } else if (anyCharged) {
       this.addScreenShake(0.08);
     }
   }
 
-  triggerValveClearEffects(clearedCells, waterRows, lineCount) {
+  triggerLineClearEffects(clearedCells, waterRows, lineCount) {
     const multiLine = lineCount >= 2;
     for (const item of clearedCells) {
-      const pos = this.gridToWorld(item.x, item.y, waterRows, 0.15);
-      const meta = METAL_META[item.metal] ?? METAL_META[METALS.BRONZE];
+      const pos = this.gridToWorld(item.x, item.y, waterRows, 0.18);
+      const meta = BLOCK_COLORS[item.colorKey] ?? BLOCK_COLORS.I;
       this.particles.emitLineClear(pos.x, pos.y, meta.color, multiLine);
-      this.#spawnExitBlock(item.x, item.y, item.metal, waterRows);
+      this.#spawnExitBlock(item.x, item.y, item.colorKey, waterRows, item.x * 0.014);
       this.cellVisuals.delete(item.id);
     }
 
     const platformWorldY = -GRID_ROWS / 2 + waterRows;
-    this.particles.emitValveVent(platformWorldY, 0.9 + lineCount * 0.45);
-    this.addScreenShake(Math.min(0.38, 0.16 + lineCount * 0.07));
+    this.particles.emitValveVent(platformWorldY, 1.0 + lineCount * 0.45);
+    this.addScreenShake(Math.min(0.36, 0.15 + lineCount * 0.07));
   }
 
   triggerWaterRiseEffect(waterRows) {
     const platformWorldY = -GRID_ROWS / 2 + waterRows;
-    this.particles.emitValveVent(platformWorldY, 0.95);
+    this.particles.emitValveVent(platformWorldY, 1.05);
     this.addScreenShake(0.24);
   }
 
   triggerPumpEffect(waterRows) {
     const platformWorldY = -GRID_ROWS / 2 + waterRows;
-    this.particles.emitValveVent(platformWorldY, 1.8);
-    this.addScreenShake(0.22);
+    this.particles.emitFreezeBurst(platformWorldY);
+    this.particles.emitValveVent(platformWorldY, 1.6);
+    this.addScreenShake(0.2);
   }
 
   triggerFloorSealEffect() {
-    this.particles.emitFloorSealBurst();
-    this.addScreenShake(0.36);
+    this.particles.emitConfettiShower();
+    this.addScreenShake(0.28);
   }
 
   resetEffects() {
     this.cellVisuals.clear();
     this.particles.clear();
     this.shakeIntensity = 0;
+    this.spawnPopTimer = 0;
+    this.rotateBounce = 0;
     for (const fx of this.activeFx) {
       fx.mesh.visible = false;
     }
@@ -440,6 +464,10 @@ export class SceneManager {
   #updateExitFx(dtSec) {
     for (let i = this.activeFx.length - 1; i >= 0; i--) {
       const fx = this.activeFx[i];
+      if (fx.delay > 0) {
+        fx.delay -= dtSec;
+        continue;
+      }
       fx.age += dtSec;
       const t = Math.min(1, fx.age / fx.duration);
 
@@ -450,11 +478,12 @@ export class SceneManager {
       }
 
       const inv = 1 - t;
+      fx.vy -= 9.5 * dtSec;
       fx.mesh.position.x += fx.vx * dtSec;
       fx.mesh.position.y += fx.vy * dtSec;
       fx.mesh.position.z += fx.vz * dtSec;
 
-      const s = t < 0.22 ? 1 + t * 0.5 : Math.max(0.05, (1 - (t - 0.22) / 0.78) * 1.1);
+      const s = t < 0.2 ? 1 + t * 0.9 : Math.max(0.05, (1 - (t - 0.2) / 0.8) * 1.18);
       fx.mesh.scale.set(s, s, s);
       fx.mesh.rotation.x += fx.spinX * dtSec;
       fx.mesh.rotation.y += fx.spinY * dtSec;
@@ -466,6 +495,15 @@ export class SceneManager {
     this.particles.update(dtSec);
     this.#updateExitFx(dtSec);
 
+    if (this.spawnPopTimer > 0) {
+      this.spawnPopTimer = Math.max(0, this.spawnPopTimer - dtSec);
+    }
+    if (this.rotateBounce > 0.005) {
+      this.rotateBounce *= Math.exp(-18 * dtSec);
+    } else {
+      this.rotateBounce = 0;
+    }
+
     const waterRows = flood ? flood.visualWaterRows : 0;
     this.currentWaterRows = waterRows;
 
@@ -476,7 +514,6 @@ export class SceneManager {
     const isDrained = Boolean(flood && flood.completed);
     const surgeProgress = flood ? flood.getSurgeProgress() : 0;
 
-    // Smooth shader uniform transitions
     const stateBlend = 1 - Math.exp(-8 * dtSec);
     this.frozenLerp += ((isFrozen ? 1 : 0) - this.frozenLerp) * stateBlend;
     this.urgencyLerp += ((isWarning ? 1 : 0) - this.urgencyLerp) * stateBlend;
@@ -492,19 +529,19 @@ export class SceneManager {
       this.camera.position.copy(this.baseCamPos);
     }
 
-    // 1. Ceiling Danger Rail pulse when stack nears ceiling
+    // 1. Ceiling Danger Rail pulse when stack nears top
     if (!isDrained && clearance <= 3) {
       const pulse = 0.5 + 0.5 * Math.sin(elapsedSec * 14);
-      this.topRailMat.color.setHex(0xd93838);
-      this.topRailMat.emissive.setHex(0xff3b3b);
-      this.topRailMat.emissiveIntensity = 0.35 + pulse * 0.75;
+      this.topRailMat.color.setHex(0xff4d5a);
+      this.topRailMat.emissive.setHex(0xff384c);
+      this.topRailMat.emissiveIntensity = 0.35 + pulse * 0.65;
     } else {
-      this.topRailMat.color.setHex(0x55677f);
+      this.topRailMat.color.setHex(0x4db5f0);
       this.topRailMat.emissive.setHex(0x000000);
       this.topRailMat.emissiveIntensity = 0;
     }
 
-    // 2. Pressurized GLSL Shader Water Volume + Twin Chrome Piston Rods (strictly BELOW metal slab!)
+    // 2. Tropical Crystal Lagoon GLSL Water Volume + Chrome Rods
     const floorY = -GRID_ROWS / 2;
     const platformTopY = floorY + waterRows;
     const pistonHeight = 0.44;
@@ -528,11 +565,10 @@ export class SceneManager {
       this.leftRod.position.y = floorY + waterColHeight / 2;
       this.rightRod.position.y = floorY + waterColHeight / 2;
 
-      this.tankLight.intensity = isFrozen ? 2.6 : isWarning ? 3.2 : 2.1;
-      this.tankLight.color.setHex(isFrozen ? 0x8ef2ff : isWarning ? 0x45c4ff : 0x22a6f2);
+      this.tankLight.intensity = isFrozen ? 1.8 : isWarning ? 2.1 : 1.3;
+      this.tankLight.color.setHex(isFrozen ? 0xb8f8ff : isWarning ? 0xff7088 : 0x35d4ff);
       this.tankLight.position.y = floorY + waterColHeight * 0.6;
 
-      // Rich pressurized bubbling & turbulent under-bar foam (paused when frozen)
       if (!isFrozen) {
         this.bubbleTimer += dtSec;
         const bubbleInterval = isWarning ? 0.022 : Math.max(0.032, 0.052 - surgeProgress * 0.018);
@@ -547,7 +583,7 @@ export class SceneManager {
         }
 
         this.foamTimer += dtSec;
-        const foamInterval = isWarning ? 0.045 : 0.088;
+        const foamInterval = isWarning ? 0.045 : 0.085;
         if (this.foamTimer >= foamInterval && waterColHeight > 0.28) {
           this.foamTimer = 0;
           const fx = (Math.random() - 0.5) * (GRID_COLS - 0.9);
@@ -558,34 +594,37 @@ export class SceneManager {
       this.waterMesh.visible = false;
       this.leftRod.visible = false;
       this.rightRod.visible = false;
-      this.tankLight.intensity = 0.4;
+      this.tankLight.intensity = 0.2;
     }
 
-    // Metal barrier slab sits flush beneath y = 19
     const tremor =
       !isDrained && !isFrozen && isWarning && waterRows > 0.05
-        ? Math.sin(elapsedSec * 48) * 0.03
+        ? Math.sin(elapsedSec * 48) * 0.035
         : 0;
     this.pistonGroup.position.set(tremor, platformTopY - pistonHeight / 2, 0.02);
 
     if (isDrained) {
-      this.pistonStripMat.color.setHex(0x4be39a);
-      this.pistonStripMat.emissive.setHex(0x4be39a);
+      this.pistonStripMat.color.setHex(0x26cf68);
+      this.pistonStripMat.emissive.setHex(0x26cf68);
     } else if (isFrozen) {
-      this.pistonStripMat.color.setHex(0x8cf4ff);
-      this.pistonStripMat.emissive.setHex(0x52dcff);
+      this.pistonStripMat.color.setHex(0x9af6ff);
+      this.pistonStripMat.emissive.setHex(0x4be0ff);
     } else if (isWarning) {
-      this.pistonStripMat.color.setHex(0xff5252);
-      this.pistonStripMat.emissive.setHex(0xff3838);
+      this.pistonStripMat.color.setHex(0xff4d5a);
+      this.pistonStripMat.emissive.setHex(0xff3347);
     } else {
-      this.pistonStripMat.color.setHex(0x3ab6ff);
-      this.pistonStripMat.emissive.setHex(0x2194e6);
+      this.pistonStripMat.color.setHex(0x10c8e8);
+      this.pistonStripMat.emissive.setHex(0x0ea5e9);
     }
 
-    // 3. Render locked metal blocks riding cleanly on the barrier
+    // 3. Render locked glossy colorful blocks with squash-and-stretch + charged glints
+    this.glintTimer += dtSec;
+    const emitGlintNow = this.glintTimer >= 0.22;
+    if (emitGlintNow) this.glintTimer = 0;
+
     const liveIds = new Set();
     const lerpAlpha = 1 - Math.exp(-20 * dtSec);
-    const squashDecay = Math.exp(-15 * dtSec);
+    const squashDecay = Math.exp(-13 * dtSec);
     let blockIdx = 0;
 
     for (let y = 0; y < grid.rows; y++) {
@@ -608,12 +647,19 @@ export class SceneManager {
         const pos = this.gridToWorld(x, vis.gridY, waterRows, 0);
         if (pos.y > GRID_ROWS / 2 + 0.7) continue;
 
+        if (emitGlintNow && cell.charged && Math.random() < 0.22) {
+          this.particles.emitChargedGlint(pos.x, pos.y);
+        }
+
         const mesh = this.blockPool[blockIdx++];
         mesh.position.set(pos.x, pos.y, pos.z);
-        mesh.material = this.materials[cell.metal];
-        const sx = 1 + vis.squash * 0.55;
-        const sy = 1 - vis.squash * 0.75;
-        const sz = 1 + vis.squash * 0.35;
+        mesh.material = cell.charged
+          ? this.chargedMaterials[cell.colorKey]
+          : this.materials[cell.colorKey];
+
+        const sx = 1 + vis.squash * 0.6;
+        const sy = 1 - vis.squash * 0.72;
+        const sz = 1 + vis.squash * 0.4;
         mesh.scale.set(sx, sy, sz);
         mesh.visible = true;
       }
@@ -625,10 +671,24 @@ export class SceneManager {
       }
     }
 
-    // 4. Render active falling metal piece (with subtle pulse during lock-delay tuck window)
+    // 4. Render active falling piece with juicy spawn pop-in, rotate spring, & lock-delay pulse
     const activeCoordSet = new Set();
     if (activePiece) {
-      const lockPulse = lockProgress > 0 ? 1 - 0.045 * Math.sin(lockProgress * Math.PI * 3) : 1;
+      let spawnScale = 1;
+      if (this.spawnPopTimer > 0) {
+        const p = 1 - this.spawnPopTimer / 0.18;
+        // Elastic pop overshoot: 0.45 -> 1.1 -> 1.0
+        spawnScale = 1 + Math.sin(p * Math.PI) * 0.14 - (1 - p) * 0.45;
+      }
+
+      const rotSx = 1 + this.rotateBounce * 0.14;
+      const rotSy = 1 - this.rotateBounce * 0.11;
+      const lockPulse = lockProgress > 0 ? 1 - 0.05 * Math.sin(lockProgress * Math.PI * 3) : 1;
+
+      const fx = spawnScale * rotSx * lockPulse;
+      const fy = spawnScale * rotSy * lockPulse;
+      const fz = spawnScale * lockPulse;
+
       for (const cell of activePiece.getCells()) {
         activeCoordSet.add(`${cell.x},${cell.y}`);
         const pos = this.gridToWorld(cell.x, cell.y, waterRows, 0.04);
@@ -639,8 +699,10 @@ export class SceneManager {
 
         const mesh = this.blockPool[blockIdx++];
         mesh.position.set(pos.x, pos.y, pos.z);
-        mesh.material = this.materials[cell.metal];
-        mesh.scale.set(lockPulse, lockPulse, lockPulse);
+        mesh.material = cell.charged
+          ? this.chargedMaterials[cell.colorKey]
+          : this.materials[cell.colorKey];
+        mesh.scale.set(fx, fy, fz);
         mesh.visible = true;
       }
     }
@@ -649,7 +711,7 @@ export class SceneManager {
       this.blockPool[i].visible = false;
     }
 
-    // 5. Render whisper-subtle translucent ghost preview
+    // 5. Render whisper-subtle colored ghost preview
     let ghostIdx = 0;
     if (activePiece && ghostCells && ghostCells.length > 0) {
       for (const cell of ghostCells) {
@@ -662,7 +724,7 @@ export class SceneManager {
 
         const mesh = this.ghostPool[ghostIdx++];
         mesh.position.set(pos.x, pos.y, pos.z);
-        mesh.material = this.ghostMaterials[cell.metal];
+        mesh.material = this.ghostMaterials[cell.colorKey];
         mesh.visible = true;
       }
     }
@@ -686,6 +748,7 @@ export class SceneManager {
     if (this.envRenderTarget) this.envRenderTarget.dispose();
     for (const tex of this.ownedTextures) tex.dispose();
     for (const mat of Object.values(this.materials)) mat.dispose();
+    for (const mat of Object.values(this.chargedMaterials)) mat.dispose();
     for (const mat of Object.values(this.ghostMaterials)) mat.dispose();
     for (const mesh of this.fxPool) mesh.material.dispose();
     this.renderer.dispose();

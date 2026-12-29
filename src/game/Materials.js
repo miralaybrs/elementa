@@ -1,20 +1,19 @@
 import * as THREE from 'three';
-import { METAL_META, METALS } from './constants.js';
+import { BLOCK_COLORS, SHAPE_KEYS } from './constants.js';
 
 /**
- * Generates a lightweight procedural studio softbox environment map so metallic PBR surfaces
- * reflect realistic crisp highlights on mobile GPUs without loading external HDRI files.
+ * Bright sunny daylight softbox studio environment map for juicy glossy toy-gem specular shine.
  */
 export function createStudioEnvMap(renderer) {
   const pmrem = new THREE.PMREMGenerator(renderer);
   const envScene = new THREE.Scene();
-  envScene.background = new THREE.Color(0x0c131d);
+  envScene.background = new THREE.Color(0x9be2ff);
 
   const panels = [
-    { pos: [0, 8, 6], rot: [Math.PI / 3, 0, 0], size: [14, 6], color: 0xffffff },
-    { pos: [-9, 3, 4], rot: [0, Math.PI / 2.4, 0], size: [8, 10], color: 0x7fd2ff },
-    { pos: [9, 2, 4], rot: [0, -Math.PI / 2.4, 0], size: [8, 10], color: 0xffd2a1 },
-    { pos: [0, -8, 5], rot: [-Math.PI / 2.5, 0, 0], size: [12, 5], color: 0x2277bb },
+    { pos: [0, 9, 6], rot: [Math.PI / 3, 0, 0], size: [18, 8], color: 0xffffff },
+    { pos: [-10, 4, 5], rot: [0, Math.PI / 2.4, 0], size: [10, 12], color: 0xfff5d6 },
+    { pos: [10, 3, 5], rot: [0, -Math.PI / 2.4, 0], size: [10, 12], color: 0xc2f2ff },
+    { pos: [0, -9, 6], rot: [-Math.PI / 2.5, 0, 0], size: [14, 6], color: 0x45d1ff },
   ];
 
   const disposables = [];
@@ -34,172 +33,118 @@ export function createStudioEnvMap(renderer) {
   return rt;
 }
 
-function createMetalTextures(metalKey) {
+function drawFourPointStar(ctx, cx, cy, outerR, innerR) {
+  ctx.beginPath();
+  for (let i = 0; i < 8; i++) {
+    const r = i % 2 === 0 ? outerR : innerR;
+    const angle = (i * Math.PI) / 4 - Math.PI / 2;
+    const x = cx + Math.cos(angle) * r;
+    const y = cy + Math.sin(angle) * r;
+    if (i === 0) ctx.moveTo(x, y);
+    else ctx.lineTo(x, y);
+  }
+  ctx.closePath();
+}
+
+function createGlossyBlockTexture(colorKey, charged = false) {
   const size = 256;
-  const colorCanvas = document.createElement('canvas');
-  colorCanvas.width = size;
-  colorCanvas.height = size;
-  const ctx = colorCanvas.getContext('2d');
+  const canvas = document.createElement('canvas');
+  canvas.width = size;
+  canvas.height = size;
+  const ctx = canvas.getContext('2d');
 
-  const bumpCanvas = document.createElement('canvas');
-  bumpCanvas.width = size;
-  bumpCanvas.height = size;
-  const bctx = bumpCanvas.getContext('2d');
+  const meta = BLOCK_COLORS[colorKey];
 
-  const meta = METAL_META[metalKey];
-  const baseColor = new THREE.Color(meta.color);
-  const darkHex = `#${baseColor.clone().multiplyScalar(0.68).getHexString()}`;
-  const midHex = `#${baseColor.getHexString()}`;
-  const lightHex = meta.highlight;
-
-  // Base metallic gradient
+  // Rich juicy vertical gradient
   const grad = ctx.createLinearGradient(0, 0, size, size);
-  grad.addColorStop(0, lightHex);
-  grad.addColorStop(0.42, midHex);
-  grad.addColorStop(1, darkHex);
+  grad.addColorStop(0, meta.light);
+  grad.addColorStop(0.45, meta.cssColor);
+  grad.addColorStop(1, meta.dark);
   ctx.fillStyle = grad;
   ctx.fillRect(0, 0, size, size);
 
-  bctx.fillStyle = '#808080';
-  bctx.fillRect(0, 0, size, size);
+  // Soft glossy pill inner bevel (tactile Nintendo / arcade toy brick look)
+  const pad = 20;
+  ctx.save();
+  ctx.beginPath();
+  ctx.roundRect(pad, pad, size - pad * 2, size - pad * 2, 34);
+  const innerGrad = ctx.createLinearGradient(pad, pad, pad, size - pad);
+  innerGrad.addColorStop(0, 'rgba(255, 255, 255, 0.42)');
+  innerGrad.addColorStop(0.35, 'rgba(255, 255, 255, 0.08)');
+  innerGrad.addColorStop(0.75, 'rgba(0, 0, 0, 0.05)');
+  innerGrad.addColorStop(1, 'rgba(0, 0, 0, 0.22)');
+  ctx.fillStyle = innerGrad;
+  ctx.fill();
 
-  // Directional brushed-metal streaks
-  const streakCount = metalKey === METALS.IRON ? 140 : 210;
-  for (let i = 0; i < streakCount; i++) {
-    const y = Math.random() * size;
-    const alpha = metalKey === METALS.ALUMINUM ? 0.09 : 0.06;
-    ctx.fillStyle = i % 2 === 0 ? `rgba(255,255,255,${alpha})` : `rgba(0,0,0,${alpha})`;
-    ctx.fillRect(0, y, size, 1 + Math.random() * 1.5);
-
-    bctx.fillStyle = i % 2 === 0 ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.08)';
-    bctx.fillRect(0, y, size, 1);
-  }
-
-  // Machined inner plate recess border
-  const inset = 22;
-  ctx.strokeStyle = 'rgba(0, 0, 0, 0.34)';
   ctx.lineWidth = 5;
-  ctx.strokeRect(inset, inset, size - inset * 2, size - inset * 2);
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.35)';
+  ctx.stroke();
+  ctx.restore();
 
-  ctx.strokeStyle = 'rgba(255, 255, 255, 0.24)';
-  ctx.lineWidth = 2.5;
-  ctx.strokeRect(inset + 4, inset + 4, size - (inset + 4) * 2, size - (inset + 4) * 2);
+  // Crisp top-left candy specular reflection highlight
+  ctx.save();
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.48)';
+  ctx.beginPath();
+  ctx.ellipse(88, 56, 48, 17, -0.18, 0, Math.PI * 2);
+  ctx.fill();
 
-  bctx.strokeStyle = '#383838';
-  bctx.lineWidth = 6;
-  bctx.strokeRect(inset, inset, size - inset * 2, size - inset * 2);
-  bctx.strokeStyle = '#c8c8c8';
-  bctx.lineWidth = 3;
-  bctx.strokeRect(inset + 4, inset + 4, size - (inset + 4) * 2, size - (inset + 4) * 2);
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.72)';
+  ctx.beginPath();
+  ctx.arc(54, 48, 9, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
 
-  // Distinct industrial detail per metal tier so shapes read instantly even peripherally
-  if (metalKey === METALS.IRON) {
-    // 4 heavy bolted corner rivets + subtle center X reinforcement
-    const rivets = [
-      [38, 38],
-      [size - 38, 38],
-      [38, size - 38],
-      [size - 38, size - 38],
-    ];
-    for (const [rx, ry] of rivets) {
-      ctx.fillStyle = 'rgba(0, 0, 0, 0.48)';
-      ctx.beginPath();
-      ctx.arc(rx + 2, ry + 2, 11, 0, Math.PI * 2);
-      ctx.fill();
-
-      const rGrad = ctx.createRadialGradient(rx - 3, ry - 3, 2, rx, ry, 10);
-      rGrad.addColorStop(0, '#c0d0e0');
-      rGrad.addColorStop(1, '#3d4754');
-      ctx.fillStyle = rGrad;
-      ctx.beginPath();
-      ctx.arc(rx, ry, 9.5, 0, Math.PI * 2);
-      ctx.fill();
-
-      bctx.fillStyle = '#e5e5e5';
-      bctx.beginPath();
-      bctx.arc(rx, ry, 9, 0, Math.PI * 2);
-      bctx.fill();
-    }
-
-    // Center forged cross ribs
-    ctx.strokeStyle = 'rgba(255, 255, 255, 0.1)';
-    ctx.lineWidth = 10;
+  // Supercharged star emblem for 2x Pump Energy bonus pieces
+  if (charged) {
+    ctx.save();
+    ctx.strokeStyle = '#fff5b8';
+    ctx.lineWidth = 8;
     ctx.beginPath();
-    ctx.moveTo(68, 68);
-    ctx.lineTo(size - 68, size - 68);
-    ctx.moveTo(size - 68, 68);
-    ctx.lineTo(68, size - 68);
+    ctx.roundRect(14, 14, size - 28, size - 28, 36);
     ctx.stroke();
 
-    bctx.strokeStyle = '#b4b4b4';
-    bctx.lineWidth = 10;
-    bctx.beginPath();
-    bctx.moveTo(68, 68);
-    bctx.lineTo(size - 68, size - 68);
-    bctx.moveTo(size - 68, 68);
-    bctx.lineTo(68, size - 68);
-    bctx.stroke();
-  } else if (metalKey === METALS.BRONZE) {
-    // Machined horizontal bronze plate bands + dual rivets
-    ctx.fillStyle = 'rgba(0, 0, 0, 0.16)';
-    ctx.fillRect(inset + 6, size / 2 - 4, size - (inset + 6) * 2, 8);
-    ctx.fillStyle = 'rgba(255, 232, 194, 0.22)';
-    ctx.fillRect(inset + 6, size / 2 - 6, size - (inset + 6) * 2, 2.5);
-
-    bctx.fillStyle = '#505050';
-    bctx.fillRect(inset + 6, size / 2 - 4, size - (inset + 6) * 2, 8);
-
-    const studs = [
-      [44, size / 2],
-      [size - 44, size / 2],
-    ];
-    for (const [sx, sy] of studs) {
-      ctx.fillStyle = '#f5cb93';
-      ctx.beginPath();
-      ctx.arc(sx, sy, 6.5, 0, Math.PI * 2);
-      ctx.fill();
-      bctx.fillStyle = '#dcdcdc';
-      bctx.beginPath();
-      bctx.arc(sx, sy, 6.5, 0, Math.PI * 2);
-      bctx.fill();
-    }
-  } else {
-    // Clean brushed aluminum diagonal specular sheen
-    const sheen = ctx.createLinearGradient(0, 0, size, size);
-    sheen.addColorStop(0.28, 'rgba(255,255,255,0)');
-    sheen.addColorStop(0.5, 'rgba(255,255,255,0.22)');
-    sheen.addColorStop(0.72, 'rgba(255,255,255,0)');
-    ctx.fillStyle = sheen;
-    ctx.fillRect(inset + 5, inset + 5, size - (inset + 5) * 2, size - (inset + 5) * 2);
+    // Glowing white-gold 4-point star in the center
+    ctx.shadowColor = 'rgba(255, 240, 140, 0.9)';
+    ctx.shadowBlur = 18;
+    ctx.fillStyle = '#fffbe0';
+    drawFourPointStar(ctx, size / 2, size / 2 + 4, 46, 17);
+    ctx.fill();
+    ctx.restore();
   }
 
-  const map = new THREE.CanvasTexture(colorCanvas);
+  const map = new THREE.CanvasTexture(canvas);
   map.colorSpace = THREE.SRGBColorSpace;
   map.anisotropy = 4;
-
-  const bumpMap = new THREE.CanvasTexture(bumpCanvas);
-  bumpMap.anisotropy = 4;
-
-  return { map, bumpMap };
+  return map;
 }
 
-export function createMetalMaterials() {
+export function createBlockMaterials() {
   const materials = {};
+  const chargedMaterials = {};
   const ghostMaterials = {};
   const textures = [];
 
-  for (const key of Object.values(METALS)) {
-    const meta = METAL_META[key];
-    const { map, bumpMap } = createMetalTextures(key);
-    textures.push(map, bumpMap);
+  for (const key of SHAPE_KEYS) {
+    const meta = BLOCK_COLORS[key];
+
+    const normalMap = createGlossyBlockTexture(key, false);
+    const chargedMap = createGlossyBlockTexture(key, true);
+    textures.push(normalMap, chargedMap);
 
     materials[key] = new THREE.MeshStandardMaterial({
-      map,
-      bumpMap,
-      bumpScale: key === METALS.IRON ? 0.055 : 0.032,
-      roughness: key === METALS.ALUMINUM ? 0.24 : key === METALS.BRONZE ? 0.3 : 0.36,
-      metalness: key === METALS.IRON ? 0.84 : 0.78,
-      envMapIntensity: key === METALS.IRON ? 1.15 : 1.05,
+      map: normalMap,
+      roughness: 0.2,
+      metalness: 0.08,
+      envMapIntensity: 0.9,
+    });
+
+    chargedMaterials[key] = new THREE.MeshStandardMaterial({
+      map: chargedMap,
+      emissive: new THREE.Color(meta.color),
+      emissiveIntensity: 0.26,
+      roughness: 0.14,
+      metalness: 0.14,
+      envMapIntensity: 1.15,
     });
 
     ghostMaterials[key] = new THREE.MeshStandardMaterial({
@@ -207,18 +152,18 @@ export function createMetalMaterials() {
       emissive: new THREE.Color(meta.color),
       emissiveIntensity: 0.05,
       transparent: true,
-      opacity: 0.11,
-      roughness: 0.45,
-      metalness: 0.1,
+      opacity: 0.15,
+      roughness: 0.4,
+      metalness: 0.0,
       depthWrite: false,
     });
   }
 
-  return { materials, ghostMaterials, textures };
+  return { materials, chargedMaterials, ghostMaterials, textures };
 }
 
 /**
- * Industrial hazard-chevron brushed steel texture for the moving barrier platform.
+ * Cheerful sunlit poolside/arcade buoyant platform deck texture (crisp white-sky & sunny stripes).
  */
 export function createBarrierTexture() {
   const w = 512;
@@ -228,36 +173,34 @@ export function createBarrierTexture() {
   canvas.height = h;
   const ctx = canvas.getContext('2d');
 
-  // Dark forged steel base
   const grad = ctx.createLinearGradient(0, 0, 0, h);
-  grad.addColorStop(0, '#5a6b80');
-  grad.addColorStop(0.5, '#384556');
-  grad.addColorStop(1, '#222b36');
+  grad.addColorStop(0, '#ffffff');
+  grad.addColorStop(0.55, '#dff3ff');
+  grad.addColorStop(1, '#9ad1f5');
   ctx.fillStyle = grad;
   ctx.fillRect(0, 0, w, h);
 
-  // Subtle industrial hazard chevrons along bottom bevel
+  // Playful sunny amber & turquoise diagonal stripes along lower trim
   ctx.save();
   ctx.beginPath();
-  ctx.rect(0, h - 18, w, 18);
+  ctx.rect(0, h - 20, w, 20);
   ctx.clip();
-  ctx.fillStyle = '#1b222c';
-  ctx.fillRect(0, h - 18, w, 18);
-  ctx.fillStyle = 'rgba(235, 168, 62, 0.58)';
-  for (let x = -32; x < w + 32; x += 32) {
+  ctx.fillStyle = '#0ea5e9';
+  ctx.fillRect(0, h - 20, w, 20);
+  ctx.fillStyle = '#ffd043';
+  for (let x = -36; x < w + 36; x += 36) {
     ctx.beginPath();
     ctx.moveTo(x, h);
-    ctx.lineTo(x + 14, h);
-    ctx.lineTo(x + 26, h - 18);
-    ctx.lineTo(x + 12, h - 18);
+    ctx.lineTo(x + 16, h);
+    ctx.lineTo(x + 28, h - 20);
+    ctx.lineTo(x + 12, h - 20);
     ctx.closePath();
     ctx.fill();
   }
   ctx.restore();
 
-  // Top metallic highlight rim
-  ctx.fillStyle = 'rgba(220, 238, 255, 0.32)';
-  ctx.fillRect(0, 0, w, 4);
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.85)';
+  ctx.fillRect(0, 0, w, 5);
 
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
@@ -266,7 +209,7 @@ export function createBarrierTexture() {
 }
 
 /**
- * Single-texture 10x20 machined recessed chamber grid (replaces 200 individual tile draw calls!).
+ * Single-draw-call bright, airy sunlit sky-blue chamber grid texture (1 draw call instead of 200!).
  */
 export function createChamberBackplateTexture(cols = 10, rows = 20) {
   const cellPx = 48;
@@ -277,18 +220,23 @@ export function createChamberBackplateTexture(cols = 10, rows = 20) {
   canvas.height = h;
   const ctx = canvas.getContext('2d');
 
-  ctx.fillStyle = '#0c121a';
+  // Bright soft-sky vertical gradient background inside the chamber
+  const bg = ctx.createLinearGradient(0, 0, 0, h);
+  bg.addColorStop(0, '#eef9ff');
+  bg.addColorStop(0.55, '#dff3ff');
+  bg.addColorStop(1, '#cbeaff');
+  ctx.fillStyle = bg;
   ctx.fillRect(0, 0, w, h);
 
   for (let y = 0; y < rows; y++) {
     for (let x = 0; x < cols; x++) {
       const px = x * cellPx;
       const py = y * cellPx;
-      ctx.fillStyle = (x + y) % 2 === 0 ? '#131c28' : '#101823';
-      ctx.fillRect(px + 2, py + 2, cellPx - 4, cellPx - 4);
-      ctx.strokeStyle = 'rgba(255, 255, 255, 0.03)';
-      ctx.lineWidth = 1;
-      ctx.strokeRect(px + 2.5, py + 2.5, cellPx - 5, cellPx - 5);
+      ctx.fillStyle =
+        (x + y) % 2 === 0 ? 'rgba(255, 255, 255, 0.56)' : 'rgba(186, 228, 255, 0.34)';
+      ctx.beginPath();
+      ctx.roundRect(px + 2.5, py + 2.5, cellPx - 5, cellPx - 5, 6);
+      ctx.fill();
     }
   }
 
@@ -299,11 +247,11 @@ export function createChamberBackplateTexture(cols = 10, rows = 20) {
 }
 
 /**
- * Custom lightweight GLSL fragment shader for animated pressurized submarine chamber water:
- * - Deep oceanic depth gradient
- * - Dual-layer caustic light ribbons & turbulent ripples
- * - Luminous frothy top meniscus strictly beneath the metal barrier
- * - Smooth color & ice-crystal transition when frozen by the Emergency Pump!
+ * Custom lightweight GLSL fragment shader for sparkling sunlit Tropical Crystal Lagoon water:
+ * - Luminous turquoise-aqua swimming-pool caustics & shimmering sunlight rays
+ * - Crisp bubbly white foam meniscus right below the barrier deck
+ * - Bright energetic coral-pink pulse on final 3s surge warning
+ * - Sparkling glacier-crystal frost shader when frozen by the Pump!
  */
 export function createWaterShaderMaterial() {
   return new THREE.ShaderMaterial({
@@ -317,10 +265,8 @@ export function createWaterShaderMaterial() {
     },
     vertexShader: /* glsl */ `
       varying vec2 vUv;
-      varying vec3 vNormal;
       void main() {
         vUv = uv;
-        vNormal = normalize(normalMatrix * normal);
         gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
       }
     `,
@@ -332,64 +278,61 @@ export function createWaterShaderMaterial() {
       uniform float uHeight;
 
       varying vec2 vUv;
-      varying vec3 vNormal;
 
       float wavePattern(vec2 p, float t) {
-        float w1 = sin(p.x * 5.2 + t * 2.1 + sin(p.y * 3.1 - t * 1.4));
-        float w2 = sin(p.x * 9.4 - t * 2.9 + cos(p.y * 4.8 + t * 1.8));
-        float w3 = cos((p.x + p.y) * 6.5 - t * 2.4);
+        float w1 = sin(p.x * 5.0 + t * 2.2 + sin(p.y * 3.2 - t * 1.5));
+        float w2 = sin(p.x * 8.8 - t * 2.8 + cos(p.y * 4.5 + t * 1.9));
+        float w3 = cos((p.x + p.y) * 6.2 - t * 2.3);
         return (w1 * 0.45 + w2 * 0.35 + w3 * 0.2) * 0.5 + 0.5;
       }
 
       void main() {
-        float speed = mix(1.0, 2.35, uUrgency);
+        float speed = mix(1.05, 2.45, uUrgency);
         float t = uTime * mix(speed, 0.08, uFrozen);
 
-        // Scale vertical coordinates by real water height so waves don't stretch
-        vec2 p = vec2(vUv.x * 2.2, vUv.y * max(1.0, uHeight * 0.45));
+        vec2 p = vec2(vUv.x * 2.2, vUv.y * max(1.0, uHeight * 0.46));
 
         float c1 = wavePattern(p, t);
-        float c2 = wavePattern(p * 1.45 + vec2(0.7, -t * 0.28), t * 1.25);
-        float caustics = pow(c1 * c2, 1.65) * 1.45;
+        float c2 = wavePattern(p * 1.45 + vec2(0.65, -t * 0.3), t * 1.25);
+        float caustics = pow(c1 * c2, 1.55) * 1.55;
 
-        // Vertical depth gradient: deep ocean bottom -> glowing turquoise near surface
-        vec3 deepCol = vec3(0.025, 0.19, 0.42);
-        vec3 midCol  = vec3(0.07, 0.48, 0.84);
-        vec3 topCol  = vec3(0.22, 0.78, 0.99);
+        // Vibrant sunny tropical pool palette
+        vec3 deepCol = vec3(0.0, 0.52, 0.86);
+        vec3 midCol  = vec3(0.06, 0.74, 0.96);
+        vec3 topCol  = vec3(0.38, 0.92, 1.0);
 
-        vec3 baseWater = mix(deepCol, midCol, smoothstep(0.0, 0.65, vUv.y));
-        baseWater = mix(baseWater, topCol, smoothstep(0.55, 1.0, vUv.y));
+        vec3 baseWater = mix(deepCol, midCol, smoothstep(0.0, 0.6, vUv.y));
+        baseWater = mix(baseWater, topCol, smoothstep(0.5, 1.0, vUv.y));
 
-        // Add rising luminous caustic ribbons
-        vec3 causticTint = vec3(0.55, 0.92, 1.0);
-        vec3 color = baseWater + causticTint * caustics * (0.28 + 0.22 * uUrgency);
+        // Sparkling sunlit caustic ribbons
+        vec3 color = baseWater + vec3(0.76, 0.98, 1.0) * caustics * (0.34 + 0.22 * uUrgency);
 
-        // Frothy animated pressure meniscus hugging the underside of the metal bar (vUv.y near 1.0)
-        float foamWave = 0.035 * sin(vUv.x * 24.0 + t * 4.5) + 0.02 * cos(vUv.x * 38.0 - t * 6.0);
-        float meniscus = smoothstep(0.84 + foamWave, 0.99, vUv.y);
-        color = mix(color, vec3(0.84, 0.97, 1.0), meniscus * (0.68 + 0.25 * uUrgency));
+        // Bright bouncy white foam crest right underneath the platform bar
+        float foamWave = 0.036 * sin(vUv.x * 22.0 + t * 4.6) + 0.02 * cos(vUv.x * 36.0 - t * 5.8);
+        float meniscus = smoothstep(0.83 + foamWave, 0.99, vUv.y);
+        color = mix(color, vec3(0.96, 1.0, 1.0), meniscus * (0.78 + 0.2 * uUrgency));
 
-        // Subtle pressure warning tint in final 3 seconds
+        // Vibrant coral-red warning surge pulse in final 3 seconds
         if (uUrgency > 0.01) {
           float pulse = 0.5 + 0.5 * sin(uTime * 13.0);
-          vec3 warnGlow = vec3(1.0, 0.34, 0.38);
-          color = mix(color, color + warnGlow * 0.22, uUrgency * (0.45 + 0.55 * pulse) * smoothstep(0.5, 1.0, vUv.y));
+          vec3 warnTint = vec3(1.0, 0.32, 0.44);
+          color = mix(color, warnTint, uUrgency * (0.28 + 0.32 * pulse) * smoothstep(0.35, 1.0, vUv.y));
         }
 
-        // Crystalline frost transformation when Emergency Pump freezes the flood
+        // Sparkling ice-pop crystal frost when Frozen by Emergency Pump
         if (uFrozen > 0.01) {
-          float facet = abs(sin((vUv.x * 8.0 + vUv.y * 5.0) * 3.14159));
-          float glint = pow(facet, 6.0) * 0.45;
-          vec3 iceCol = mix(vec3(0.28, 0.72, 0.92), vec3(0.76, 0.97, 1.0), vUv.y * 0.7 + 0.25);
-          iceCol += vec3(0.92, 0.99, 1.0) * glint;
+          float facet = abs(sin((vUv.x * 7.5 + vUv.y * 5.0) * 3.14159));
+          float glint = pow(facet, 5.0) * 0.5;
+          vec3 iceCol = mix(vec3(0.55, 0.88, 1.0), vec3(0.92, 0.99, 1.0), vUv.y * 0.65 + 0.25);
+          iceCol += vec3(1.0) * glint;
           color = mix(color, iceCol, uFrozen * 0.82);
         }
 
-        // Subtle chamber side-wall vignette for cylindrical glass-tank depth
-        float edgeShade = smoothstep(0.0, 0.14, vUv.x) * smoothstep(1.0, 0.86, vUv.x);
-        color *= mix(0.74, 1.04, edgeShade);
+        // Gentle glass-edge luminosity
+        float edgeShade = smoothstep(0.0, 0.1, vUv.x) * smoothstep(1.0, 0.9, vUv.x);
+        color *= mix(0.86, 1.03, edgeShade);
 
-        float alpha = mix(0.84, 0.93, smoothstep(0.75, 1.0, vUv.y));
+        float alpha = mix(0.82, 0.92, smoothstep(0.7, 1.0, vUv.y));
         alpha = mix(alpha, 0.92, uFrozen);
 
         gl_FragColor = vec4(color, alpha);

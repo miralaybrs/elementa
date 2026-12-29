@@ -1,6 +1,17 @@
 import * as THREE from 'three';
 
-const MAX_PARTICLES = 700;
+const MAX_PARTICLES = 750;
+
+const CONFETTI_COLORS = [
+  0x10c8e8,
+  0xffb81c,
+  0xe84797,
+  0x26cf68,
+  0xff4d5a,
+  0x3b7cff,
+  0xff7b24,
+  0xfff078,
+];
 
 function createSoftParticleTexture() {
   const size = 64;
@@ -11,8 +22,8 @@ function createSoftParticleTexture() {
 
   const grad = ctx.createRadialGradient(size / 2, size / 2, 2, size / 2, size / 2, size / 2);
   grad.addColorStop(0, 'rgba(255, 255, 255, 1)');
-  grad.addColorStop(0.38, 'rgba(255, 255, 255, 0.85)');
-  grad.addColorStop(0.72, 'rgba(255, 255, 255, 0.28)');
+  grad.addColorStop(0.42, 'rgba(255, 255, 255, 0.9)');
+  grad.addColorStop(0.75, 'rgba(255, 255, 255, 0.3)');
   grad.addColorStop(1, 'rgba(255, 255, 255, 0)');
 
   ctx.fillStyle = grad;
@@ -25,6 +36,8 @@ function createSoftParticleTexture() {
 
 export class ParticleSystem {
   constructor(parentGroup) {
+    // Layer 1: Crisp normal-blended vibrant confetti, colored sparks, and splash droplets
+    // (Normal blending reads MUCH brighter and punchier against a sunny light background!)
     this.positions = new Float32Array(MAX_PARTICLES * 3);
     this.colors = new Float32Array(MAX_PARTICLES * 3);
     this.velocities = new Float32Array(MAX_PARTICLES * 3);
@@ -38,7 +51,6 @@ export class ParticleSystem {
     for (let i = 0; i < MAX_PARTICLES; i++) {
       this.positions[i * 3 + 2] = -999;
     }
-
     this.cursor = 0;
 
     this.geometry = new THREE.BufferGeometry();
@@ -51,13 +63,13 @@ export class ParticleSystem {
 
     this.texture = createSoftParticleTexture();
     this.material = new THREE.PointsMaterial({
-      size: 0.4,
+      size: 0.44,
       map: this.texture,
       vertexColors: true,
       transparent: true,
-      opacity: 0.94,
+      opacity: 0.96,
       depthWrite: false,
-      blending: THREE.AdditiveBlending,
+      blending: THREE.NormalBlending,
       sizeAttenuation: true,
     });
 
@@ -65,7 +77,7 @@ export class ParticleSystem {
     this.points.frustumCulled = false;
     parentGroup.add(this.points);
 
-    // Normal-blended layer for pressurized steam jets & water mist
+    // Layer 2: Soft white foam, steam, and sunlit glints
     this.mistPositions = new Float32Array(MAX_PARTICLES * 3);
     this.mistColors = new Float32Array(MAX_PARTICLES * 3);
     this.mistVelocities = new Float32Array(MAX_PARTICLES * 3);
@@ -90,11 +102,11 @@ export class ParticleSystem {
     this.mistGeometry.setAttribute('color', this.mistColAttr);
 
     this.mistMaterial = new THREE.PointsMaterial({
-      size: 0.68,
+      size: 0.62,
       map: this.texture,
       vertexColors: true,
       transparent: true,
-      opacity: 0.62,
+      opacity: 0.78,
       depthWrite: false,
       blending: THREE.NormalBlending,
       sizeAttenuation: true,
@@ -107,7 +119,7 @@ export class ParticleSystem {
     this._tmpColor = new THREE.Color();
   }
 
-  #spawnSpark(x, y, z, vx, vy, vz, gravity, drag, life, hexColor) {
+  #spawnPop(x, y, z, vx, vy, vz, gravity, drag, life, hexColor) {
     const idx = this.cursor;
     this.cursor = (this.cursor + 1) % MAX_PARTICLES;
     const i3 = idx * 3;
@@ -163,146 +175,186 @@ export class ParticleSystem {
     this.mistActive[idx] = 1;
   }
 
-  emitMetalImpact(wx, wy, heavy = false) {
-    const count = heavy ? 10 : 5;
+  emitDropTrail(wx, startY, endY, hexColor) {
+    const span = Math.max(0.5, startY - endY);
+    const steps = Math.min(10, Math.max(3, Math.floor(span * 0.9)));
+    for (let i = 0; i < steps; i++) {
+      const t = i / steps;
+      const py = endY + t * span;
+      this.#spawnPop(
+        wx + (Math.random() - 0.5) * 0.5,
+        py,
+        0.3,
+        (Math.random() - 0.5) * 0.8,
+        1.2 + Math.random() * 1.4,
+        0.2,
+        -1.5,
+        0.92,
+        0.22 + Math.random() * 0.14,
+        i % 2 === 0 ? 0xffffff : hexColor
+      );
+    }
+  }
+
+  emitBlockImpact(wx, wy, hexColor, charged = false, hard = false) {
+    const count = charged ? 12 : hard ? 8 : 4;
     for (let i = 0; i < count; i++) {
       const dir = i % 2 === 0 ? -1 : 1;
-      this.#spawnSpark(
+      this.#spawnPop(
         wx + (Math.random() - 0.5) * 0.65,
-        wy - 0.42,
-        0.35,
-        dir * (1.2 + Math.random() * (heavy ? 3.2 : 1.8)),
-        0.6 + Math.random() * (heavy ? 2.2 : 1.2),
-        0.4 + Math.random() * 0.9,
-        -8.5,
+        wy - 0.38,
+        0.4,
+        dir * (1.2 + Math.random() * (hard ? 3.0 : 1.7)),
+        1.0 + Math.random() * (hard ? 2.6 : 1.4),
+        0.5 + Math.random() * 0.9,
+        -9.0,
         0.94,
-        0.24 + Math.random() * 0.22,
-        heavy && i % 3 === 0 ? 0xffcb6b : 0xdbe9ff
+        0.26 + Math.random() * 0.24,
+        charged && i % 2 === 0 ? 0xffe866 : i % 3 === 0 ? 0xffffff : hexColor
       );
     }
   }
 
   emitLineClear(wx, wy, hexColor, multiLine = false) {
-    const count = multiLine ? 10 : 6;
+    const count = multiLine ? 12 : 8;
     for (let i = 0; i < count; i++) {
       const angle = Math.random() * Math.PI * 2;
-      const speed = (multiLine ? 2.5 : 1.8) + Math.random() * 3.0;
-      this.#spawnSpark(
+      const speed = (multiLine ? 2.8 : 2.1) + Math.random() * 3.4;
+      const col =
+        i % 3 === 0
+          ? CONFETTI_COLORS[Math.floor(Math.random() * CONFETTI_COLORS.length)]
+          : i % 4 === 1
+            ? 0xffffff
+            : hexColor;
+
+      this.#spawnPop(
         wx + (Math.random() - 0.5) * 0.5,
         wy + (Math.random() - 0.5) * 0.4,
-        0.35,
+        0.45,
         Math.cos(angle) * speed,
-        Math.sin(angle) * speed + 1.1,
-        1.4 + Math.random() * 2.2,
-        -7.2,
+        Math.sin(angle) * speed + 1.8,
+        1.6 + Math.random() * 2.2,
+        -8.5,
         0.95,
-        0.34 + Math.random() * 0.28,
-        multiLine && i % 3 === 0 ? 0xffe082 : hexColor
+        0.4 + Math.random() * 0.36,
+        col
       );
     }
   }
 
-  /**
-   * Pressurized steam & spray venting from both sides of the hydraulic piston when the valve turns down.
-   */
   emitValveVent(platformY, intensity = 1) {
-    const count = Math.min(44, Math.round(16 * intensity));
-    const steamColors = [0xdaf4ff, 0xffffff, 0x89d6ff];
+    const count = Math.min(44, Math.round(18 * intensity));
+    const splashColors = [0xffffff, 0xb8f3ff, 0x5be0ff];
     for (let i = 0; i < count; i++) {
       const side = i % 2 === 0 ? -1 : 1;
       this.#spawnMist(
-        side * 5.05,
-        platformY - 0.2 + (Math.random() - 0.5) * 0.5,
-        0.45,
-        side * (2.2 + Math.random() * 3.2),
-        1.0 + Math.random() * 2.4,
+        side * 4.95,
+        platformY - 0.15 + (Math.random() - 0.5) * 0.45,
+        0.5,
+        side * (2.0 + Math.random() * 3.0),
+        1.4 + Math.random() * 2.6,
         0.6 + Math.random() * 1.1,
-        0.9,
+        -2.2,
         0.92,
-        0.42 + Math.random() * 0.42,
-        steamColors[i % steamColors.length]
+        0.4 + Math.random() * 0.38,
+        splashColors[i % splashColors.length]
       );
     }
   }
 
-  /**
-   * Rising pressurized bubbles inside the water column beneath the platform.
-   */
+  emitFreezeBurst(platformY) {
+    const iceColors = [0xffffff, 0xb8f6ff, 0x4be0ff, 0xffe878];
+    for (let i = 0; i < 48; i++) {
+      const x = (Math.random() - 0.5) * 9.4;
+      this.#spawnPop(
+        x,
+        platformY - 0.25 + (Math.random() - 0.5) * 0.5,
+        0.55,
+        (Math.random() - 0.5) * 3.6,
+        1.8 + Math.random() * 3.6,
+        1.0 + Math.random() * 1.5,
+        -5.0,
+        0.94,
+        0.45 + Math.random() * 0.4,
+        iceColors[i % iceColors.length]
+      );
+    }
+  }
+
   emitWaterBubble(wx, wy, maxY, urgent = false) {
     const speed = (urgent ? 3.2 : 1.9) + Math.random() * 1.6;
     const distToTop = Math.max(0.25, maxY - wy);
     const maxLife = Math.min(urgent ? 0.55 : 0.72, distToTop / speed);
-    this.#spawnSpark(
+    this.#spawnMist(
       wx,
       wy,
-      0.34,
+      0.38,
       (Math.random() - 0.5) * (urgent ? 0.9 : 0.55),
       speed,
       0.06,
       0.8,
       0.98,
       Math.max(0.16, maxLife),
-      urgent ? 0xc2f5ff : Math.random() < 0.4 ? 0xb5ecff : 0x5cc8ff
+      urgent ? 0xffe0e6 : Math.random() < 0.55 ? 0xffffff : 0xc2f6ff
     );
   }
 
-  /**
-   * Frothy turbulent foam bubbles churning right under the metal platform bar.
-   */
   emitWaterFoam(wx, underBarY, urgent = false) {
     this.#spawnMist(
       wx,
       underBarY - 0.08 - Math.random() * 0.16,
-      0.3,
-      (Math.random() - 0.5) * (urgent ? 2.0 : 1.15),
+      0.34,
+      (Math.random() - 0.5) * (urgent ? 2.1 : 1.2),
       0.15 + Math.random() * 0.35,
       0.05,
       -0.4,
       0.93,
       0.24 + Math.random() * 0.24,
-      urgent ? 0xffffff : 0xbceeff
+      urgent ? 0xffd2dc : 0xffffff
     );
   }
 
-  emitFloorSealBurst() {
-    for (let x = -4.5; x <= 4.5; x += 0.9) {
-      for (let i = 0; i < 6; i++) {
-        this.#spawnMist(
-          x + (Math.random() - 0.5) * 0.6,
-          -9.8,
-          0.45,
-          (Math.random() - 0.5) * 4.5,
-          1.5 + Math.random() * 3.4,
-          0.8 + Math.random() * 1.5,
-          -1.5,
-          0.93,
-          0.55 + Math.random() * 0.45,
-          i % 2 === 0 ? 0xffffff : 0x7be0ff
-        );
-      }
-      this.#spawnSpark(
-        x,
-        -9.7,
-        0.5,
-        (Math.random() - 0.5) * 5.0,
-        2.0 + Math.random() * 4.2,
-        1.5 + Math.random() * 1.8,
-        -9.0,
-        0.94,
-        0.45 + Math.random() * 0.35,
-        0x78f0b2
+  emitChargedGlint(wx, wy) {
+    this.#spawnPop(
+      wx + (Math.random() - 0.5) * 0.65,
+      wy + (Math.random() - 0.5) * 0.65,
+      0.55,
+      (Math.random() - 0.5) * 0.7,
+      0.8 + Math.random() * 1.1,
+      0.2,
+      0.3,
+      0.96,
+      0.32 + Math.random() * 0.22,
+      Math.random() < 0.5 ? 0xfff59d : 0xffffff
+    );
+  }
+
+  emitConfettiShower() {
+    for (let i = 0; i < 95; i++) {
+      const col = CONFETTI_COLORS[i % CONFETTI_COLORS.length];
+      this.#spawnPop(
+        (Math.random() - 0.5) * 9.5,
+        -8.8 + Math.random() * 2.5,
+        0.7,
+        (Math.random() - 0.5) * 6.5,
+        5.5 + Math.random() * 7.5,
+        1.2 + Math.random() * 2.2,
+        -9.5,
+        0.96,
+        0.9 + Math.random() * 0.7,
+        col
       );
     }
   }
 
   update(dtSec) {
-    let sparkDirty = false;
+    let popDirty = false;
     let mistDirty = false;
     const dragPow = Math.max(0.01, dtSec * 60);
 
     for (let i = 0; i < MAX_PARTICLES; i++) {
       if (this.active[i]) {
-        sparkDirty = true;
+        popDirty = true;
         this.ages[i] += dtSec;
         const life = this.lifetimes[i];
         const i3 = i * 3;
@@ -310,9 +362,6 @@ export class ParticleSystem {
         if (this.ages[i] >= life) {
           this.active[i] = 0;
           this.positions[i3 + 2] = -999;
-          this.colors[i3] = 0;
-          this.colors[i3 + 1] = 0;
-          this.colors[i3 + 2] = 0;
         } else {
           const drag = Math.pow(this.drags[i], dragPow);
           this.velocities[i3] *= drag;
@@ -323,11 +372,12 @@ export class ParticleSystem {
           this.positions[i3 + 1] += this.velocities[i3 + 1] * dtSec;
           this.positions[i3 + 2] += this.velocities[i3 + 2] * dtSec;
 
+          // Keep colors punchy on bright background, fading cleanly toward sky white
           const fade = Math.max(0, 1 - this.ages[i] / life);
-          const intensity = fade * fade;
-          this.colors[i3] = this.baseColors[i3] * intensity;
-          this.colors[i3 + 1] = this.baseColors[i3 + 1] * intensity;
-          this.colors[i3 + 2] = this.baseColors[i3 + 2] * intensity;
+          const blend = 1 - fade * fade;
+          this.colors[i3] = this.baseColors[i3] * (1 - blend) + 0.9 * blend;
+          this.colors[i3 + 1] = this.baseColors[i3 + 1] * (1 - blend) + 0.97 * blend;
+          this.colors[i3 + 2] = this.baseColors[i3 + 2] * (1 - blend) + 1.0 * blend;
         }
       }
 
@@ -340,9 +390,6 @@ export class ParticleSystem {
         if (this.mistAges[i] >= life) {
           this.mistActive[i] = 0;
           this.mistPositions[i3 + 2] = -999;
-          this.mistColors[i3] = 0;
-          this.mistColors[i3 + 1] = 0;
-          this.mistColors[i3 + 2] = 0;
         } else {
           const drag = Math.pow(this.mistDrags[i], dragPow);
           this.mistVelocities[i3] *= drag;
@@ -353,16 +400,11 @@ export class ParticleSystem {
           this.mistPositions[i3] += this.mistVelocities[i3] * dtSec;
           this.mistPositions[i3 + 1] += this.mistVelocities[i3 + 1] * dtSec;
           this.mistPositions[i3 + 2] += this.mistVelocities[i3 + 2] * dtSec;
-
-          const fade = Math.max(0, 1 - this.mistAges[i] / life);
-          this.mistColors[i3] = this.mistBaseColors[i3] * fade;
-          this.mistColors[i3 + 1] = this.mistBaseColors[i3 + 1] * fade;
-          this.mistColors[i3 + 2] = this.mistBaseColors[i3 + 2] * fade;
         }
       }
     }
 
-    if (sparkDirty) {
+    if (popDirty) {
       this.posAttr.needsUpdate = true;
       this.colAttr.needsUpdate = true;
     }

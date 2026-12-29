@@ -8,25 +8,25 @@
     />
     <meta
       name="description"
-      content="Elementa — Satır temizleyerek yükselen su katmanlarını tahliye ettiğin 9:16 2.5D bulmaca oyunu."
+      content="Elementa — Renkli bloklarla satır temizleyip yükselen kristal suyu tahliye ettiğin 9:16 2.5D mobil bulmaca oyunu."
     />
     <title>Elementa — Su Tahliye</title>
     <link
       rel="icon"
       type="image/svg+xml"
-      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23121922'/%3E%3Crect x='4' y='19' width='24' height='9' rx='2' fill='%231893e8'/%3E%3Crect x='4' y='15' width='24' height='4' rx='1' fill='%235c697a'/%3E%3Crect x='6' y='5' width='9' height='9' rx='2' fill='%23c98542'/%3E%3Crect x='17' y='5' width='9' height='9' rx='2' fill='%23a6bad0'/%3E%3C/svg%3E"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%2310c8e8'/%3E%3Crect x='5' y='5' width='10' height='10' rx='3' fill='%23ffb81c'/%3E%3Crect x='17' y='5' width='10' height='10' rx='3' fill='%23e84797'/%3E%3Crect x='5' y='17' width='10' height='10' rx='3' fill='%2326cf68'/%3E%3Crect x='17' y='17' width='10' height='10' rx='3' fill='%23ff4d5a'/%3E%3C/svg%3E"
     />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
-      href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700&family=Space+Grotesk:wght@500;600;700&display=swap"
+      href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@600;700&family=Space+Grotesk:wght@600;700&display=swap"
       rel="stylesheet"
     />
     <link rel="stylesheet" href="./style.css" />
   </head>
   <body>
     <main class="viewport-shell">
-      <section class="game-frame" aria-label="Elementa 9:16 Su Tahliye Oyunu">
+      <section class="game-frame" aria-label="Elementa 9:16 Oyun Ekranı">
         <header class="top-hud" aria-label="Oyun Üst Paneli">
           <div class="hud-metrics">
             <div class="metric metric-level">
@@ -40,7 +40,7 @@
           </div>
 
           <div class="hud-right-tools">
-            <div class="next-mini-card" title="Sonraki Metal Parça">
+            <div class="next-mini-card" title="Sonraki Parça">
               <canvas id="next-canvas" width="46" height="46" aria-label="Sonraki Parça"></canvas>
               <span id="next-meta" class="next-mini-label">—</span>
             </div>
@@ -57,7 +57,7 @@
 
             <div id="fps-counter" class="fps-badge" aria-label="FPS">-- FPS</div>
 
-            <div id="status-pill" class="status-pill" aria-live="polite">SU YÜKSELİYOR!</div>
+            <div id="status-pill" class="status-pill" aria-live="polite">SU GELİYOR!</div>
 
             <div id="water-depth-hud" class="water-depth-hud" aria-hidden="true">
               <span id="water-depth-val" class="water-depth-val">4.0 m</span>
@@ -68,34 +68,40 @@
             <div id="popup-layer" class="popup-layer" aria-hidden="true"></div>
 
             <div id="overlay-menu" class="overlay-card visible" role="dialog" aria-modal="true" aria-labelledby="menu-title">
+              <div class="menu-logo-blocks" aria-hidden="true">
+                <span class="logo-cube c-cyan"></span>
+                <span class="logo-cube c-mango"></span>
+                <span class="logo-cube c-pink"></span>
+                <span class="logo-cube c-lime"></span>
+              </div>
               <h1 id="menu-title" class="overlay-title">ELEMENTA</h1>
               <p class="overlay-subtitle">
                 Su Tahliye · En Yüksek: <strong id="hud-best">0</strong>
               </p>
 
-              <ul class="metal-mini-list" aria-label="Oyun Kuralları">
+              <ul class="rule-mini-list" aria-label="Oyun Kuralları">
                 <li>
                   <span class="swatch swatch-water" aria-hidden="true"></span>
-                  <span><strong>Amaç:</strong> Alttaki su katmanlarını <strong>0'a indir</strong>, bölümü geç!</span>
+                  <span><strong>Amaç:</strong> Alttaki suyu <strong>0.0 m</strong>'ye indirip bölümü geç!</span>
                 </li>
                 <li>
-                  <span class="swatch swatch-bronze" aria-hidden="true"></span>
-                  <span><strong>Satır Temizle:</strong> Sağdaki dalga sayacını sıfırlar ve suyu <strong>-1/-2/-3/-5 kat</strong> çeker.</span>
+                  <span class="swatch swatch-mango" aria-hidden="true"></span>
+                  <span><strong>Satır Temizle:</strong> Dalga sayacını sıfırlar ve suyu <strong>-1 / -2 / -3 / -5 kat</strong> çeker.</span>
                 </li>
                 <li>
-                  <span class="swatch swatch-iron" aria-hidden="true"></span>
-                  <span><strong>⚡ POMPA:</strong> Skorunla dolar — dolunca bas, suyu <strong>6 sn dondur + 1 kat boşalt!</strong></span>
+                  <span class="swatch swatch-pink" aria-hidden="true"></span>
+                  <span><strong>★ Yıldızlı Bloklar &amp; ⚡ Pompa:</strong> Pompayı 2 kat hızlı doldurur; basınca suyu <strong>6 sn dondurur!</strong></span>
                 </li>
               </ul>
 
               <button id="btn-start" class="btn btn-primary" type="button">Oyuna Başla</button>
-              <p class="gesture-hint">Kaydır: Hareket · Dokun: Döndür · E/Shift veya ⚡: Pompa</p>
+              <p class="gesture-hint">Kaydır: Hareket · Dokun: Döndür · ⚡: Pompa</p>
             </div>
 
             <div id="overlay-levelclear" class="overlay-card" role="dialog" aria-modal="true" aria-labelledby="levelclear-title">
               <div id="clear-stars" class="stars-row" aria-label="Yıldız">★★★</div>
               <h2 id="levelclear-title" class="overlay-title">SU KURUDU!</h2>
-              <p id="levelclear-sub" class="overlay-subtitle">Seviye 1 başarıyla tahliye edildi.</p>
+              <p id="levelclear-sub" class="overlay-subtitle">Seviye 1 başarıyla tahliye edildi!</p>
               <dl class="summary-grid">
                 <div class="summary-item">
                   <dt>Bölüm Bonusu</dt>
@@ -111,7 +117,7 @@
 
             <div id="overlay-pause" class="overlay-card" role="dialog" aria-modal="true" aria-labelledby="pause-title">
               <h2 id="pause-title" class="overlay-title">DURAKLATILDI</h2>
-              <p class="overlay-subtitle">Oyuna devam edebilir veya baştan başlayabilirsiniz.</p>
+              <p class="overlay-subtitle">Kaldığın yerden devam edebilir veya baştan başlayabilirsin.</p>
               <div class="overlay-actions">
                 <button id="btn-resume" class="btn btn-primary" type="button">Devam Et</button>
                 <button id="btn-pause-restart" class="btn btn-secondary" type="button">Yeniden Başlat</button>
@@ -120,18 +126,18 @@
 
             <div id="overlay-help" class="overlay-card" role="dialog" aria-modal="true" aria-labelledby="help-title">
               <h2 id="help-title" class="overlay-title">NASIL OYNANIR?</h2>
-              <ul class="metal-mini-list">
+              <ul class="rule-mini-list">
                 <li>
                   <span class="swatch swatch-water" aria-hidden="true"></span>
-                  <span>Sağdaki <strong>Dalga Sayacı</strong> dolmadan satır patlat; dolarsa alttan <strong>+1 kat su</strong> yükselir!</span>
+                  <span>Sağdaki <strong>Dalga Sayacı</strong> dolmadan satır temizle; dolarsa alttan <strong>+1 kat su</strong> yükselir!</span>
                 </li>
                 <li>
-                  <span class="swatch swatch-bronze" aria-hidden="true"></span>
-                  <span><strong>1/2/3/4 Satır</strong> temizlemek sırasıyla <strong>1 / 2 / 3 / 5 kat</strong> su tahliye eder.</span>
+                  <span class="swatch swatch-lime" aria-hidden="true"></span>
+                  <span>Arka arkaya satır temizleyerek <strong>COMBO</strong> katla; çoklu satır tek hamlede <strong>2–5 kat</strong> indirir.</span>
                 </li>
                 <li>
-                  <span class="swatch swatch-iron" aria-hidden="true"></span>
-                  <span><strong>Demir</strong> bloklar <strong>⚡ POMPA</strong>'yı 2 kat hızlı doldurur. Dolunca kritik anda basıp suyu 6 sn dondur!</span>
+                  <span class="swatch swatch-mango" aria-hidden="true"></span>
+                  <span><strong>★ Yıldızlı bloklar</strong> ⚡ Pompayı 2× hızlı doldurur. Dolunca bas, suyu <strong>6 sn dondur + 1 kat boşalt</strong>!</span>
                 </li>
               </ul>
               <p class="gesture-hint">

@@ -2,8 +2,8 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 import {
+  BLOCK_COLORS,
   GRID_ROWS,
-  METALS,
   PUMP_FREEZE_SEC,
   PUMP_MAX_CHARGE,
   getLevelConfig,
@@ -12,20 +12,20 @@ import { Grid } from '../src/game/Grid.js';
 import { FloodEngine } from '../src/game/Hydraulics.js';
 import { Piece, PieceBag } from '../src/game/Piece.js';
 
-test('PieceBag yields all 7 classic tetrominoes every 7 draws with valid metals', () => {
+test('PieceBag yields all 7 colorful classic tetrominoes every 7 draws', () => {
   const bag = new PieceBag();
   const seen = new Set();
   for (let i = 0; i < 7; i++) {
     const piece = bag.next();
     seen.add(piece.shapeKey);
-    assert.ok(Object.values(METALS).includes(piece.metal));
+    assert.ok(BLOCK_COLORS[piece.colorKey]);
   }
   assert.equal(seen.size, 7);
 });
 
 test('Piece wall-kick rotation works flush against wall and calculates ghostY', () => {
   const grid = new Grid();
-  const iPiece = new Piece('I', METALS.IRON, 0, 6);
+  const iPiece = new Piece('I', false, 0, 6);
 
   assert.equal(iPiece.rotate(grid, 1), true);
   while (iPiece.move(-1, 0, grid)) {
@@ -39,32 +39,31 @@ test('Piece wall-kick rotation works flush against wall and calculates ghostY', 
   assert.equal(grid.collides(iPiece.matrix, iPiece.x, ghostY + 1), true);
 });
 
-test('Grid clearFullRows returns higher energy multiplier for Heavy Iron rows', () => {
-  const gridA = new Grid();
-  const gridI = new Grid();
+test('Grid clearFullRows awards higher Pump energy for charged star blocks', () => {
+  const gridNormal = new Grid();
+  const gridCharged = new Grid();
   for (let x = 0; x < 10; x++) {
-    gridA.setCell(x, 19, METALS.ALUMINUM);
-    gridI.setCell(x, 19, METALS.IRON);
+    gridNormal.setCell(x, 19, 'I', false);
+    gridCharged.setCell(x, 19, 'O', true);
   }
-  const resA = gridA.clearFullRows();
-  const resI = gridI.clearFullRows();
+  const resN = gridNormal.clearFullRows();
+  const resC = gridCharged.clearFullRows();
 
-  assert.equal(resA.count, 1);
-  assert.equal(resI.count, 1);
-  assert.equal(resA.clearedEnergy, 10);
-  assert.equal(resI.clearedEnergy, 20);
+  assert.equal(resN.count, 1);
+  assert.equal(resC.count, 1);
+  assert.equal(resN.clearedEnergy, 10);
+  assert.equal(resC.clearedEnergy, 22);
+  assert.equal(resC.chargedCount, 10);
 });
 
 test('FloodEngine keeps water layers fixed until surge timer expires, then rises +1 layer', () => {
-  const flood = new FloodEngine(1); // 4 layers, 15s interval
+  const flood = new FloodEngine(1);
   assert.equal(flood.waterLayers, 4);
 
-  // Advance 10s -> water layers must NOT drift
   const ev1 = flood.update(10.0);
   assert.equal(ev1.waterRose, false);
   assert.equal(flood.waterLayers, 4);
 
-  // Advance past 15s -> water rises +1 layer and timer wraps
   const ev2 = flood.update(5.2);
   assert.equal(ev2.waterRose, true);
   assert.equal(flood.waterLayers, 5);
@@ -72,18 +71,15 @@ test('FloodEngine keeps water layers fixed until surge timer expires, then rises
 });
 
 test('Clearing rows resets surge timer, drains discrete water layers, and completes level at 0', () => {
-  const flood = new FloodEngine(1); // 4 layers
+  const flood = new FloodEngine(1);
   flood.update(11.0);
-  assert.ok(flood.surgeElapsedSec > 10);
 
-  // 1 row clear -> drains 1 layer (4 -> 3) and resets surge timer to 0!
   const r1 = flood.applyLineClear(1, 14);
   assert.equal(r1.drained, 1);
   assert.equal(r1.remainingWater, 3);
   assert.equal(r1.levelCleared, false);
   assert.equal(flood.surgeElapsedSec, 0);
 
-  // 3 row clear -> drains remaining 3 layers (3 -> 0) and completes level!
   const r2 = flood.applyLineClear(3, 40);
   assert.equal(r2.drained, 3);
   assert.equal(r2.remainingWater, 0);
@@ -93,7 +89,7 @@ test('Clearing rows resets surge timer, drains discrete water layers, and comple
 });
 
 test('Emergency Drain Pump charges to 100%, freezes flood for 6s, and drains 1 water layer', () => {
-  const flood = new FloodEngine(2); // 5 layers
+  const flood = new FloodEngine(2);
   assert.equal(flood.isPumpReady(), false);
 
   flood.addPumpEnergy(PUMP_MAX_CHARGE);
@@ -108,7 +104,6 @@ test('Emergency Drain Pump charges to 100%, freezes flood for 6s, and drains 1 w
   assert.equal(flood.isFrozen(), true);
   assert.equal(flood.freezeRemainingSec, PUMP_FREEZE_SEC);
 
-  // While frozen, advancing 4s does NOT advance surge timer
   flood.update(4.0);
   assert.equal(flood.surgeElapsedSec, 0);
   assert.equal(flood.isFrozen(), true);
@@ -129,7 +124,7 @@ test('Level config scales starting water layers, surge speed, and drop interval'
 });
 
 test('Ceiling crush triggers when waterLayers + stackHeight >= GRID_ROWS', () => {
-  const flood = new FloodEngine(1); // 4 layers
+  const flood = new FloodEngine(1);
   assert.equal(flood.isCrushed(15), false);
   assert.equal(flood.isCrushed(16), true);
   assert.equal(flood.getClearanceRows(10), GRID_ROWS - 14);

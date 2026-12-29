@@ -9,48 +9,63 @@ export const GAME_STATES = Object.freeze({
   GAME_OVER: 'GAME_OVER',
 });
 
-export const METALS = Object.freeze({
-  ALUMINUM: 'ALUMINUM',
-  BRONZE: 'BRONZE',
-  IRON: 'IRON',
-});
-
-export const METAL_META = Object.freeze({
-  [METALS.ALUMINUM]: {
-    id: METALS.ALUMINUM,
-    label: 'Alüminyum',
-    shortLabel: 'Alüm.',
-    energyMult: 1.0,
-    weight: 1.0,
-    color: 0xa6bad0,
-    cssColor: '#a6bad0',
-    highlight: '#d4e4f5',
-    roughness: 0.28,
-    metalness: 0.68,
+// Vibrant, joyful arcade colors — one signature hue per classic tetromino shape
+export const BLOCK_COLORS = Object.freeze({
+  I: {
+    id: 'I',
+    label: 'Turkuaz',
+    color: 0x10c8e8,
+    cssColor: '#10c8e8',
+    light: '#7af0ff',
+    dark: '#0882a6',
   },
-  [METALS.BRONZE]: {
-    id: METALS.BRONZE,
-    label: 'Bronz',
-    shortLabel: 'Bronz',
-    energyMult: 1.4,
-    weight: 1.6,
-    color: 0xc98542,
-    cssColor: '#c98542',
-    highlight: '#f0b673',
-    roughness: 0.34,
-    metalness: 0.65,
+  O: {
+    id: 'O',
+    label: 'Güneş',
+    color: 0xffb81c,
+    cssColor: '#ffb81c',
+    light: '#ffe47a',
+    dark: '#d47f00',
   },
-  [METALS.IRON]: {
-    id: METALS.IRON,
-    label: 'Ağır Demir',
-    shortLabel: 'Demir',
-    energyMult: 2.0,
-    weight: 2.6,
-    color: 0x68778a,
-    cssColor: '#68778a',
-    highlight: '#92a3b8',
-    roughness: 0.42,
-    metalness: 0.78,
+  T: {
+    id: 'T',
+    label: 'Pembe',
+    color: 0xe84797,
+    cssColor: '#e84797',
+    light: '#ff94cb',
+    dark: '#ad1f69',
+  },
+  S: {
+    id: 'S',
+    label: 'Zümrüt',
+    color: 0x26cf68,
+    cssColor: '#26cf68',
+    light: '#86f5ae',
+    dark: '#128f44',
+  },
+  Z: {
+    id: 'Z',
+    label: 'Mercan',
+    color: 0xff4d5a,
+    cssColor: '#ff4d5a',
+    light: '#ff99a1',
+    dark: '#c22334',
+  },
+  J: {
+    id: 'J',
+    label: 'Safir',
+    color: 0x3b7cff,
+    cssColor: '#3b7cff',
+    light: '#91b8ff',
+    dark: '#1b4cc4',
+  },
+  L: {
+    id: 'L',
+    label: 'Mandalina',
+    color: 0xff7b24,
+    cssColor: '#ff7b24',
+    light: '#ffb97d',
+    dark: '#c74c08',
   },
 });
 
@@ -112,7 +127,6 @@ export const LINE_CLEAR_SCORES = Object.freeze({
   4: 1200,
 });
 
-// How many discrete water layers are drained per simultaneous line clear
 export const LINE_DRAIN_LAYERS = Object.freeze({
   1: 1,
   2: 2,
@@ -125,7 +139,6 @@ export const HARD_DROP_SCORE = 2;
 export const LOCK_DELAY_MS = 460;
 export const MAX_LOCK_RESETS = 8;
 
-// Emergency Drain Pump (charged by score/blocks -> freezes flood + drains 1 layer)
 export const PUMP_MAX_CHARGE = 100;
 export const PUMP_FREEZE_SEC = 6.0;
 export const PUMP_DRAIN_LAYERS = 1;
@@ -139,11 +152,7 @@ export function getLevelConfig(level) {
       startWaterLayers: 4,
       surgeIntervalSec: 15.0,
       dropIntervalMs: 820,
-      metalWeights: [
-        { metal: METALS.IRON, weight: 32 },
-        { metal: METALS.BRONZE, weight: 38 },
-        { metal: METALS.ALUMINUM, weight: 30 },
-      ],
+      chargedChance: 0.28,
     };
   }
 
@@ -153,11 +162,7 @@ export function getLevelConfig(level) {
       startWaterLayers: 5,
       surgeIntervalSec: 13.0,
       dropIntervalMs: 720,
-      metalWeights: [
-        { metal: METALS.IRON, weight: 30 },
-        { metal: METALS.BRONZE, weight: 38 },
-        { metal: METALS.ALUMINUM, weight: 32 },
-      ],
+      chargedChance: 0.26,
     };
   }
 
@@ -167,10 +172,6 @@ export function getLevelConfig(level) {
     startWaterLayers: Math.min(9, 6 + Math.floor(extra * 0.7)),
     surgeIntervalSec: Math.max(6.8, Number((11.2 - extra * 0.9).toFixed(1))),
     dropIntervalMs: Math.max(240, Math.round(620 * Math.pow(0.88, extra))),
-    metalWeights: [
-      { metal: METALS.IRON, weight: Math.max(22, 28 - extra) },
-      { metal: METALS.BRONZE, weight: 36 },
-      { metal: METALS.ALUMINUM, weight: Math.min(42, 36 + extra) },
-    ],
+    chargedChance: Math.max(0.18, 0.24 - extra * 0.015),
   };
 }

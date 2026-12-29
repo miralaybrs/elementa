@@ -1,4 +1,4 @@
-import { GRID_COLS, GRID_ROWS, METAL_META } from './constants.js';
+import { GRID_COLS, GRID_ROWS } from './constants.js';
 
 export class Grid {
   constructor(cols = GRID_COLS, rows = GRID_ROWS) {
@@ -28,16 +28,17 @@ export class Grid {
     return this.cells[y][x];
   }
 
-  setCell(x, y, metal, id = null) {
+  setCell(x, y, colorKey, charged = false, id = null) {
     if (!this.inBounds(x, y)) {
       return null;
     }
-    if (!metal) {
+    if (!colorKey) {
       this.cells[y][x] = null;
       return null;
     }
     const cell = {
-      metal,
+      colorKey,
+      charged: Boolean(charged),
       id: id ?? this.nextCellId++,
     };
     this.cells[y][x] = cell;
@@ -86,42 +87,18 @@ export class Grid {
         continue;
       }
       if (this.inBounds(cell.x, cell.y)) {
-        const stored = this.setCell(cell.x, cell.y, cell.metal);
+        const stored = this.setCell(cell.x, cell.y, cell.colorKey, cell.charged);
         lockedCells.push({
           x: cell.x,
           y: cell.y,
-          metal: stored.metal,
+          colorKey: stored.colorKey,
+          charged: stored.charged,
           id: stored.id,
         });
       }
     }
 
     return { lockedCells, overflow };
-  }
-
-  getRowWeight(y) {
-    if (y < 0 || y >= this.rows) return 0;
-    let sum = 0;
-    for (let x = 0; x < this.cols; x++) {
-      const cell = this.cells[y][x];
-      if (cell) {
-        sum += METAL_META[cell.metal]?.weight ?? 1.0;
-      }
-    }
-    return sum;
-  }
-
-  getTotalWeight() {
-    let total = 0;
-    for (let y = 0; y < this.rows; y++) {
-      for (let x = 0; x < this.cols; x++) {
-        const cell = this.cells[y][x];
-        if (cell) {
-          total += METAL_META[cell.metal]?.weight ?? 1.0;
-        }
-      }
-    }
-    return Math.round(total * 10) / 10;
   }
 
   getStackHeight() {
@@ -148,21 +125,26 @@ export class Grid {
   clearFullRows() {
     const clearedRows = this.findFullRows();
     if (clearedRows.length === 0) {
-      return { clearedRows: [], count: 0, clearedWeight: 0, clearedEnergy: 0, clearedCells: [] };
+      return { clearedRows: [], count: 0, clearedEnergy: 0, chargedCount: 0, clearedCells: [] };
     }
 
-    let clearedWeight = 0;
     let clearedEnergy = 0;
+    let chargedCount = 0;
     const clearedCells = [];
 
     for (const y of clearedRows) {
       for (let x = 0; x < this.cols; x++) {
         const cell = this.cells[y][x];
         if (cell) {
-          const meta = METAL_META[cell.metal];
-          clearedWeight += meta?.weight ?? 1.0;
-          clearedEnergy += meta?.energyMult ?? 1.0;
-          clearedCells.push({ x, y, metal: cell.metal, id: cell.id });
+          clearedEnergy += cell.charged ? 2.2 : 1.0;
+          if (cell.charged) chargedCount += 1;
+          clearedCells.push({
+            x,
+            y,
+            colorKey: cell.colorKey,
+            charged: cell.charged,
+            id: cell.id,
+          });
         }
       }
     }
@@ -177,8 +159,8 @@ export class Grid {
     return {
       clearedRows,
       count: clearedRows.length,
-      clearedWeight: Math.round(clearedWeight * 10) / 10,
       clearedEnergy: Math.round(clearedEnergy * 10) / 10,
+      chargedCount,
       clearedCells,
     };
   }

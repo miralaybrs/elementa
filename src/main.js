@@ -1,10 +1,10 @@
 import {
+  BLOCK_COLORS,
   GAME_STATES,
   HARD_DROP_SCORE,
   LINE_CLEAR_SCORES,
   LOCK_DELAY_MS,
   MAX_LOCK_RESETS,
-  METAL_META,
   PUMP_MAX_CHARGE,
   SOFT_DROP_SCORE,
   getLevelConfig,
@@ -37,6 +37,7 @@ class ElementaGame {
     this.bestScore = this.#loadBestScore();
     this.totalLines = 0;
     this.level = 1;
+    this.comboStreak = 0;
 
     this.dropAccumulatorMs = 0;
     this.lockTimerMs = 0;
@@ -53,6 +54,7 @@ class ElementaGame {
     this.dom = {
       stageWrapper: document.getElementById('stage-wrapper'),
       canvasContainer: document.getElementById('canvas-container'),
+      nextCard: document.querySelector('.next-mini-card'),
       nextCanvas: document.getElementById('next-canvas'),
       nextMeta: document.getElementById('next-meta'),
       fpsCounter: document.getElementById('fps-counter'),
@@ -281,11 +283,11 @@ class ElementaGame {
   startNewGame() {
     this.score = 0;
     this.totalLines = 0;
+    this.comboStreak = 0;
     this.#startLevel(1, 0);
   }
 
   startNextLevel() {
-    // Carry over partial Pump charge between levels as a rewarding momentum bonus!
     this.#startLevel(this.level + 1, Math.round(this.flood.pumpCharge * 0.5));
   }
 
@@ -293,6 +295,7 @@ class ElementaGame {
     this.helpOpen = false;
     this.helpPausedGame = false;
     this.level = levelNumber;
+    this.comboStreak = 0;
 
     this.grid.reset();
     this.flood.configureLevel(this.level, carryPumpCharge);
@@ -313,7 +316,7 @@ class ElementaGame {
     this.#updateOverlays();
     this.#updateHud();
     this.#updateSidebar();
-    this.#showBanner(`Seviye ${this.level} · ${this.flood.waterLayers} Kat Su`, true);
+    this.#showBanner(`Seviye ${this.level} · ${this.flood.waterLayers}.0 m Su`, true);
   }
 
   togglePause() {
@@ -375,6 +378,7 @@ class ElementaGame {
     const rotated = this.activePiece.rotate(this.grid, direction);
     if (rotated) {
       this.sound.playRotate();
+      this.sceneManager.triggerRotateBounce();
       this.#onTuckAction(wasGrounded);
     }
     return rotated;
@@ -385,7 +389,7 @@ class ElementaGame {
       return false;
     }
     if (this.activePiece.move(0, 1, this.grid)) {
-      this.#addScore(SOFT_DROP_SCORE);
+      this.#addScore(SOFT_DROP_SCORE, false);
       this.dropAccumulatorMs = 0;
       this.lockTimerMs = 0;
       this.#updateHud();
@@ -399,9 +403,14 @@ class ElementaGame {
     if (this.state !== GAME_STATES.PLAYING || !this.activePiece || this.flood.completed) {
       return;
     }
+    const cellsBefore = this.activePiece.getCells();
     const distance = this.activePiece.hardDrop(this.grid);
+    const cellsAfter = this.activePiece.getCells();
+    if (distance > 1) {
+      this.sceneManager.triggerHardDropTrail(cellsBefore, cellsAfter, this.flood.visualWaterRows);
+    }
     if (distance > 0) {
-      this.#addScore(distance * HARD_DROP_SCORE);
+      this.#addScore(distance * HARD_DROP_SCORE, false);
     }
     this.#lockActivePiece(true);
   }
@@ -417,16 +426,16 @@ class ElementaGame {
 
     this.sound.playPumpActivate();
     this.sceneManager.triggerPumpEffect(this.flood.visualWaterRows);
-    this.#addScore(150 * this.level);
+    this.#addScore(150 * this.level, true);
 
     if (res.levelCleared) {
       this.activePiece = null;
-      this.#showBanner('POMPA · SU KURUDU!', true);
+      this.#showBanner('⚡ POMPA · SU KURUDU!', true);
       this.#spawnPopup('SU KURUDU!', 'popup-seal');
       this.levelClearDelayMs = 480;
     } else {
-      this.#showBanner('⚡ POMPA: 6sn DONDURDU · -1 KAT!', true);
-      this.#spawnPopup('❄ DONDURDU -1 KAT!', 'popup-valve');
+      this.#showBanner('❄ POMPA: 6sn DONDURDU · -1.0 m!', true);
+      this.#spawnPopup('❄ DONDURDU -1.0 m!', 'popup-valve');
     }
 
     this.#updateHud();
@@ -434,12 +443,18 @@ class ElementaGame {
     return true;
   }
 
-  #addScore(points) {
+  #addScore(points, popVisual = true) {
     if (points <= 0) return;
     this.score += points;
     if (this.score > this.bestScore) {
       this.bestScore = this.score;
       this.#saveBestScore(this.bestScore);
+    }
+    if (popVisual && this.dom.score) {
+      this.dom.score.classList.remove('pop');
+      void this.dom.score.offsetWidth;
+      this.dom.score.classList.add('pop');
+      setTimeout(() => this.dom.score.classList.remove('pop'), 180);
     }
   }
 
@@ -458,8 +473,7 @@ class ElementaGame {
   #lockActivePiece(isHardDrop = false) {
     if (!this.activePiece) return;
 
-    const meta = METAL_META[this.activePiece.metal];
-    const unitWeight = meta?.weight ?? 1.6;
+    const isCharged = this.activePiece.charged;
     const ceilingGridY = this.flood.waterLayers;
     const { lockedCells, overflow } = this.grid.lockPiece(this.activePiece, ceilingGridY);
     this.activePiece = null;
@@ -468,28 +482,29 @@ class ElementaGame {
     this.lockResets = 0;
 
     this.sceneManager.triggerLockEffect(lockedCells, this.flood.visualWaterRows, isHardDrop);
-    this.sound.playMetalDrop(unitWeight, isHardDrop);
+    this.sound.playBlockDrop(isCharged, isHardDrop);
 
-    // Every placed piece charges Pump slightly (Iron charges more!)
-    const pieceCharge = Math.round(3.5 * (meta?.energyMult ?? 1.0));
+    const pieceCharge = isCharged ? 9 : 4;
     const readyFromDrop = this.flood.addPumpEnergy(pieceCharge);
 
     const clearResult = this.grid.clearFullRows();
     if (clearResult.count > 0) {
+      this.comboStreak += 1;
       const drainRes = this.flood.applyLineClear(clearResult.count, clearResult.clearedEnergy);
       const basePoints = LINE_CLEAR_SCORES[clearResult.count] ?? clearResult.count * 300;
-      const metalBonus = Math.round(clearResult.clearedEnergy * 10);
-      const awarded = (basePoints + metalBonus) * this.level;
+      const starBonus = clearResult.chargedCount * 25;
+      const comboMult = Math.min(4, this.comboStreak);
+      const awarded = Math.round((basePoints + starBonus) * this.level * (1 + (comboMult - 1) * 0.25));
 
-      this.#addScore(awarded);
+      this.#addScore(awarded, true);
       this.totalLines += clearResult.count;
 
-      this.sceneManager.triggerValveClearEffects(
+      this.sceneManager.triggerLineClearEffects(
         clearResult.clearedCells,
         this.flood.visualWaterRows,
         clearResult.count
       );
-      this.sound.playValveVent(clearResult.count);
+      this.sound.playLineClear(clearResult.count, this.comboStreak);
 
       if (drainRes.levelCleared) {
         this.#showBanner('SU KURUDU · BÖLÜM GEÇİLDİ!', true);
@@ -498,16 +513,21 @@ class ElementaGame {
         this.#updateHud();
         this.#updateSidebar();
         return;
+      } else if (this.comboStreak >= 2) {
+        this.#showBanner(`COMBO x${this.comboStreak}! -${drainRes.drained}.0 m · +${awarded}`, true);
+        this.#spawnPopup(`COMBO x${this.comboStreak}!`, 'popup-combo');
       } else {
-        this.#showBanner(`-${drainRes.drained} KAT TAHLİYE · +${awarded}`, true);
-        this.#spawnPopup(`-${drainRes.drained} KAT SU!`, 'popup-valve');
+        this.#showBanner(`-${drainRes.drained}.0 m TAHLİYE · +${awarded}`, true);
+        this.#spawnPopup(`-${drainRes.drained}.0 m SU!`, 'popup-valve');
       }
 
       if (drainRes.pumpBecameReady) {
         this.#spawnPopup('⚡ POMPA HAZIR!', 'popup-seal');
       }
-    } else if (readyFromDrop) {
-      this.#spawnPopup('⚡ POMPA HAZIR!', 'popup-seal');
+    } else {
+      if (readyFromDrop) {
+        this.#spawnPopup('⚡ POMPA HAZIR!', 'popup-seal');
+      }
     }
 
     if (overflow || this.flood.isCrushed(this.grid.getStackHeight())) {
@@ -537,6 +557,7 @@ class ElementaGame {
     this.dropAccumulatorMs = 0;
     this.lockTimerMs = 0;
     this.lockResets = 0;
+    this.sceneManager.triggerSpawnPop();
     this.#renderNextPreview();
   }
 
@@ -552,7 +573,7 @@ class ElementaGame {
     const stars = this.flood.getStars();
     const cleanBonus = stars === 3 ? 350 * this.level : stars === 2 ? 150 * this.level : 0;
     const levelBonus = 400 * this.level + cleanBonus;
-    this.#addScore(levelBonus);
+    this.#addScore(levelBonus, true);
 
     const nextCfg = getLevelConfig(this.level + 1);
     this.dom.clearStars.textContent = '★'.repeat(stars) + '☆'.repeat(3 - stars);
@@ -692,11 +713,14 @@ class ElementaGame {
 
     if (!this.nextPiece) {
       this.dom.nextMeta.textContent = '—';
+      if (this.dom.nextCard) this.dom.nextCard.classList.remove('is-charged');
       return;
     }
 
-    const meta = METAL_META[this.nextPiece.metal];
-    this.dom.nextMeta.textContent = meta.shortLabel;
+    const meta = BLOCK_COLORS[this.nextPiece.colorKey] ?? BLOCK_COLORS.I;
+    const charged = this.nextPiece.charged;
+    this.dom.nextMeta.textContent = charged ? '★ 2x' : meta.label;
+    if (this.dom.nextCard) this.dom.nextCard.classList.toggle('is-charged', charged);
 
     const cells = this.nextPiece.getCells(0, 0);
     let minX = Infinity;
@@ -725,13 +749,20 @@ class ElementaGame {
 
       ctx.fillStyle = meta.cssColor;
       ctx.beginPath();
-      ctx.roundRect(px, py, tile, tile, 2.5);
+      ctx.roundRect(px, py, tile, tile, 3);
       ctx.fill();
 
-      ctx.fillStyle = 'rgba(255, 255, 255, 0.28)';
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.45)';
       ctx.beginPath();
-      ctx.roundRect(px + 1, py + 1, tile - 2, 2.2, 1);
+      ctx.roundRect(px + 1.2, py + 1.2, tile - 2.4, 2.5, 1.2);
       ctx.fill();
+
+      if (charged) {
+        ctx.fillStyle = '#fff9c4';
+        ctx.beginPath();
+        ctx.arc(px + tile / 2, py + tile / 2 + 0.5, 2, 0, Math.PI * 2);
+        ctx.fill();
+      }
     }
   }
 
@@ -748,7 +779,6 @@ class ElementaGame {
     if (this.state === GAME_STATES.PLAYING) {
       const events = this.flood.update(dtSec);
 
-      // Brief celebratory pause while the final water layer drains cleanly to 0 before showing Level Clear
       if (this.flood.completed) {
         this.levelClearDelayMs -= dtMs;
         if (this.levelClearDelayMs <= 0 && this.flood.visualWaterRows <= 0.08) {
@@ -765,11 +795,11 @@ class ElementaGame {
       }
 
       if (events.waterRose) {
+        this.comboStreak = 0;
         this.sound.playWaterRise();
         this.sceneManager.triggerWaterRiseEffect(this.flood.waterLayers);
-        this.#spawnPopup('+1 KAT SU YÜKSELDİ!', 'popup-alert');
+        this.#spawnPopup('+1.0 m SU YÜKSELDİ!', 'popup-alert');
 
-        // Keep active piece cleanly inside playable area if pushed near ceiling
         if (this.activePiece) {
           const minY = this.activePiece.getSpawnYForCeiling(this.flood.waterLayers);
           if (this.activePiece.y < minY) {
