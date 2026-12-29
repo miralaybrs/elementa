@@ -194,17 +194,17 @@ export class SceneManager {
     this.camera.updateProjectionMatrix();
     this.renderer.setSize(width, height, false);
 
-    // Fit full 10x20 board + frame with comfortable padding on both desktop and mobile aspect ratios
-    const boardHeight = GRID_ROWS + 2.4;
-    const boardWidth = GRID_COLS + 2.4;
+    // Fit full 10x20 board + frame tightly inside the 9:16 portrait viewport
+    const boardHeight = GRID_ROWS + 1.45;
+    const boardWidth = GRID_COLS + 1.35;
     const vFovRad = THREE.MathUtils.degToRad(this.camera.fov);
     const distForHeight = boardHeight / (2 * Math.tan(vFovRad / 2));
     const hFovRad = 2 * Math.atan(Math.tan(vFovRad / 2) * this.camera.aspect);
     const distForWidth = boardWidth / (2 * Math.tan(hFovRad / 2));
 
-    const zDist = Math.max(distForHeight, distForWidth, 26);
-    this.camera.position.set(0, 0.9, zDist);
-    this.camera.lookAt(0, -0.15, 0);
+    const zDist = Math.max(distForHeight, distForWidth, 24);
+    this.camera.position.set(0, 0.75, zDist);
+    this.camera.lookAt(0, -0.1, 0);
   }
 
   sync(grid, activePiece, ghostCells = [], highlightKeys = null, elapsedSec = 0) {

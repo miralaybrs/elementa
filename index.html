@@ -2,10 +2,13 @@
 <html lang="tr">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover"
+    />
     <meta
       name="description"
-      content="Elementa — Ahşap, Taş, Ateş ve Su etkileşimlerine dayalı 2.5D düşen blok bulmaca oyunu."
+      content="Elementa — Ahşap, Taş, Ateş ve Su etkileşimlerine dayalı 9:16 2.5D düşen blok bulmaca oyunu."
     />
     <title>Elementa — 2.5D Elementli Blok Oyunu</title>
     <link
@@ -22,97 +25,106 @@
     <link rel="stylesheet" href="./style.css" />
   </head>
   <body>
-    <main class="app-shell">
-      <aside class="hud-panel hud-left" aria-label="Oyun İstatistikleri">
-        <header class="brand-header">
-          <h1 class="brand-title">ELEMENTA</h1>
-          <p class="brand-subtitle">2.5D Elementli Blok Prototipi</p>
+    <main class="viewport-shell">
+      <section class="game-frame" aria-label="Elementa 9:16 Oyun Ekranı">
+        <header class="top-hud" aria-label="Oyun Üst Paneli">
+          <div class="hud-metrics">
+            <div class="metric metric-score">
+              <span class="metric-label">SKOR</span>
+              <strong id="hud-score" class="metric-value">0</strong>
+            </div>
+            <div class="metric">
+              <span class="metric-label">SATIR · SVY</span>
+              <strong class="metric-value">
+                <span id="hud-lines">0</span><span class="metric-sep">/</span><span id="hud-level">1</span>
+              </strong>
+            </div>
+          </div>
+
+          <div class="hud-right-tools">
+            <div class="next-mini-card" title="Sonraki Parça">
+              <canvas id="next-canvas" width="46" height="46" aria-label="Sonraki Parça"></canvas>
+              <span id="next-meta" class="next-mini-label">—</span>
+            </div>
+
+            <button id="btn-help" class="icon-btn" type="button" aria-label="Element Kuralları">?</button>
+            <button id="btn-pause" class="icon-btn" type="button" aria-label="Duraklat" disabled>⏸</button>
+          </div>
         </header>
 
-        <section class="stats-grid" aria-label="Skor Bilgileri">
-          <div class="stat-item stat-primary">
-            <span class="stat-label">SKOR</span>
-            <strong id="hud-score" class="stat-value">0</strong>
-          </div>
-          <div class="stat-item stat-desktop-only">
-            <span class="stat-label">EN YÜKSEK</span>
-            <strong id="hud-best" class="stat-value">0</strong>
-          </div>
-          <div class="stat-item stat-desktop-only">
-            <span class="stat-label">SEVİYE</span>
-            <strong id="hud-level" class="stat-value">1</strong>
-          </div>
-          <div class="stat-item">
-            <span class="stat-label">SATIR</span>
-            <strong id="hud-lines" class="stat-value">0</strong>
-          </div>
-        </section>
-
-        <div class="mobile-topbar-tools" aria-label="Mobil Kontroller">
-          <div class="mobile-next-wrap" title="Sonraki Parça">
-            <canvas id="mobile-next-canvas" width="44" height="44" aria-label="Sonraki Parça"></canvas>
-          </div>
-          <button id="btn-mobile-pause" class="mobile-icon-btn" type="button" aria-label="Duraklat" disabled>
-            ⏸
-          </button>
-        </div>
-
-        <section class="legend-section" aria-label="Element Kuralları">
-          <h2 class="section-heading">ELEMENTLER</h2>
-          <ul class="element-list">
-            <li class="element-row">
-              <span class="swatch swatch-wood" aria-hidden="true"></span>
-              <div class="element-copy">
-                <span class="element-name">Ahşap</span>
-                <span class="element-desc">Sabit durur; ateş değerse yanar.</span>
-              </div>
-            </li>
-            <li class="element-row">
-              <span class="swatch swatch-stone" aria-hidden="true"></span>
-              <div class="element-copy">
-                <span class="element-name">Taş</span>
-                <span class="element-desc">Altı boşalınca tekil düşer.</span>
-              </div>
-            </li>
-            <li class="element-row">
-              <span class="swatch swatch-fire" aria-hidden="true"></span>
-              <div class="element-copy">
-                <span class="element-name">Ateş</span>
-                <span class="element-desc">Komşu ahşabı yakar; suyla yok olur.</span>
-              </div>
-            </li>
-            <li class="element-row">
-              <span class="swatch swatch-water" aria-hidden="true"></span>
-              <div class="element-copy">
-                <span class="element-name">Su</span>
-                <span class="element-desc">Boşluğa akar; ateşi söndürür.</span>
-              </div>
-            </li>
-          </ul>
-        </section>
-      </aside>
-
-      <section class="stage-column" aria-label="Oyun Alanı">
         <div id="stage-wrapper" class="stage-wrapper">
           <div id="canvas-container" class="canvas-container"></div>
+
+          <div id="hud-phase-pill" class="phase-pill" aria-live="polite">
+            <span id="hud-phase">Hazır</span>
+            <span id="hud-chain" class="chain-tag">x1</span>
+          </div>
 
           <div id="event-banner" class="event-banner" aria-live="polite"></div>
 
           <div id="overlay-menu" class="overlay-card visible" role="dialog" aria-modal="true" aria-labelledby="menu-title">
-            <h2 id="menu-title" class="overlay-title">ELEMENTA</h2>
-            <p class="overlay-text">
-              Blokları yerleştir, element reaksiyonlarını tetikle ve zincirleme kombolarla satırları temizle.
+            <h1 id="menu-title" class="overlay-title">ELEMENTA</h1>
+            <p class="overlay-subtitle">
+              2.5D Elementli Blok Oyunu · En Yüksek: <strong id="hud-best">0</strong>
             </p>
+
+            <ul class="element-mini-list" aria-label="Element Kuralları">
+              <li>
+                <span class="swatch swatch-wood" aria-hidden="true"></span>
+                <span><strong>Ahşap:</strong> Sabit durur; ateş değerse yanar.</span>
+              </li>
+              <li>
+                <span class="swatch swatch-stone" aria-hidden="true"></span>
+                <span><strong>Taş:</strong> Altı boşalınca tekil olarak düşer.</span>
+              </li>
+              <li>
+                <span class="swatch swatch-fire" aria-hidden="true"></span>
+                <span><strong>Ateş:</strong> Komşu ahşabı yakar; suyla yok olur.</span>
+              </li>
+              <li>
+                <span class="swatch swatch-water" aria-hidden="true"></span>
+                <span><strong>Su:</strong> Boşluklara akar; ateşi söndürür.</span>
+              </li>
+            </ul>
+
             <button id="btn-start" class="btn btn-primary" type="button">Oyuna Başla</button>
+            <p class="gesture-hint">Kaydır: Hareket · Dokun: Döndür · Aşağı Çek: Bırak</p>
           </div>
 
           <div id="overlay-pause" class="overlay-card" role="dialog" aria-modal="true" aria-labelledby="pause-title">
             <h2 id="pause-title" class="overlay-title">DURAKLATILDI</h2>
-            <p class="overlay-text">Devam etmek için P veya aşağıdaki düğmeye basın.</p>
+            <p class="overlay-subtitle">Oyuna devam edebilir veya baştan başlayabilirsiniz.</p>
             <div class="overlay-actions">
               <button id="btn-resume" class="btn btn-primary" type="button">Devam Et</button>
               <button id="btn-pause-restart" class="btn btn-secondary" type="button">Yeniden Başlat</button>
             </div>
+          </div>
+
+          <div id="overlay-help" class="overlay-card" role="dialog" aria-modal="true" aria-labelledby="help-title">
+            <h2 id="help-title" class="overlay-title">KURALLAR</h2>
+            <ul class="element-mini-list">
+              <li>
+                <span class="swatch swatch-wood" aria-hidden="true"></span>
+                <span><strong>Ahşap:</strong> Sabit durur; ateş değerse yanar.</span>
+              </li>
+              <li>
+                <span class="swatch swatch-stone" aria-hidden="true"></span>
+                <span><strong>Taş:</strong> Altında boşluk kalınca aşağı düşer.</span>
+              </li>
+              <li>
+                <span class="swatch swatch-fire" aria-hidden="true"></span>
+                <span><strong>Ateş:</strong> Komşu ahşapları yakar; suyla buharlaşır.</span>
+              </li>
+              <li>
+                <span class="swatch swatch-water" aria-hidden="true"></span>
+                <span><strong>Su:</strong> Boşluklara akar; ateşi söndürür.</span>
+              </li>
+            </ul>
+            <p class="gesture-hint">
+              Dokunmatik: Kaydır / Dokun / Alt Tuşlar<br />
+              Klavye: ← → ↑ ↓ · Space (Bırak) · P (Duraklat)
+            </p>
+            <button id="btn-help-close" class="btn btn-primary" type="button">Tamam</button>
           </div>
 
           <div id="overlay-gameover" class="overlay-card" role="dialog" aria-modal="true" aria-labelledby="gameover-title">
@@ -139,53 +151,14 @@
           </div>
         </div>
 
-        <div class="touch-controls" aria-label="Dokunmatik Kontroller">
+        <footer class="touch-controls" aria-label="Oyun Kontrolleri">
           <button id="touch-left" class="touch-btn" type="button" aria-label="Sola Taşı">◀</button>
           <button id="touch-rotate" class="touch-btn" type="button" aria-label="Döndür">↻</button>
-          <button id="touch-down" class="touch-btn" type="button" aria-label="Hızlı İndir">▼</button>
+          <button id="touch-down" class="touch-btn" type="button" aria-label="Yumuşak İniş">▼</button>
           <button id="touch-drop" class="touch-btn touch-btn-accent" type="button" aria-label="Anında Bırak">⤓</button>
           <button id="touch-right" class="touch-btn" type="button" aria-label="Sağa Taşı">▶</button>
-        </div>
+        </footer>
       </section>
-
-      <aside class="hud-panel hud-right" aria-label="Sonraki Parça ve Kontroller">
-        <section class="next-section">
-          <div class="section-row">
-            <h2 class="section-heading">SONRAKİ PARÇA</h2>
-            <span id="next-meta" class="next-meta">—</span>
-          </div>
-          <div class="next-preview-box">
-            <canvas id="next-canvas" width="144" height="144" aria-label="Sonraki Parça Önizlemesi"></canvas>
-          </div>
-        </section>
-
-        <section class="status-section">
-          <div class="status-row">
-            <span class="stat-label">DURUM</span>
-            <span id="hud-phase" class="phase-text">Hazır</span>
-          </div>
-          <div class="status-row">
-            <span class="stat-label">ZİNCİR KOMBO</span>
-            <strong id="hud-chain" class="chain-value">x1</strong>
-          </div>
-        </section>
-
-        <section class="action-section">
-          <button id="btn-pause" class="btn btn-secondary" type="button" disabled>Duraklat (P)</button>
-          <button id="btn-reset-side" class="btn btn-ghost" type="button" disabled>Yeniden Başlat (R)</button>
-        </section>
-
-        <section class="controls-section" aria-label="Klavye Kontrolleri">
-          <h2 class="section-heading">KONTROLLER</h2>
-          <ul class="key-list">
-            <li><span class="key-group"><kbd>←</kbd><kbd>→</kbd></span><span>Hareket</span></li>
-            <li><span class="key-group"><kbd>↑</kbd> / <kbd>Z</kbd></span><span>Döndür</span></li>
-            <li><span class="key-group"><kbd>↓</kbd></span><span>Yumuşak İniş</span></li>
-            <li><span class="key-group"><kbd>Space</kbd></span><span>Anında Bırak</span></li>
-            <li><span class="key-group"><kbd>P</kbd> / <kbd>R</kbd></span><span>Duraklat / Sıfırla</span></li>
-          </ul>
-        </section>
-      </aside>
     </main>
 
     <script type="module" src="./src/main.js"></script>
