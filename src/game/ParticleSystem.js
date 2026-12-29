@@ -217,49 +217,49 @@ export class ParticleSystem {
 
   emitDropTrail(wx, startY, endY, hexColor) {
     const span = Math.max(0.5, startY - endY);
-    const steps = Math.min(10, Math.max(3, Math.floor(span * 0.9)));
+    const steps = Math.min(14, Math.max(5, Math.floor(span * 1.15)));
     for (let i = 0; i < steps; i++) {
       const t = i / steps;
       const py = endY + t * span;
       this.#spawnPop(
-        wx + (Math.random() - 0.5) * 0.5,
+        wx + (Math.random() - 0.5) * 0.58,
         py,
-        0.3,
-        (Math.random() - 0.5) * 0.8,
-        1.2 + Math.random() * 1.4,
-        0.2,
-        -1.5,
+        0.42,
+        (Math.random() - 0.5) * 1.1,
+        1.5 + Math.random() * 1.8,
+        0.35,
+        -1.6,
         0.92,
-        0.22 + Math.random() * 0.14,
+        0.24 + Math.random() * 0.16,
         i % 2 === 0 ? 0xffffff : hexColor
       );
     }
   }
 
   emitBlockImpact(wx, wy, hexColor, charged = false, hard = false) {
-    const count = charged ? 12 : hard ? 8 : 4;
+    const count = charged ? 16 : hard ? 12 : 6;
     for (let i = 0; i < count; i++) {
       const dir = i % 2 === 0 ? -1 : 1;
       this.#spawnPop(
-        wx + (Math.random() - 0.5) * 0.65,
-        wy - 0.38,
-        0.4,
-        dir * (1.2 + Math.random() * (hard ? 3.0 : 1.7)),
-        1.0 + Math.random() * (hard ? 2.6 : 1.4),
-        0.5 + Math.random() * 0.9,
-        -9.0,
+        wx + (Math.random() - 0.5) * 0.72,
+        wy - 0.4,
+        0.52,
+        dir * (1.6 + Math.random() * (hard ? 4.2 : 2.1)),
+        1.2 + Math.random() * (hard ? 3.2 : 1.6),
+        0.8 + Math.random() * 1.4,
+        -9.5,
         0.94,
-        0.26 + Math.random() * 0.24,
+        0.28 + Math.random() * 0.28,
         charged && i % 2 === 0 ? 0xffe866 : i % 3 === 0 ? 0xffffff : hexColor
       );
     }
   }
 
   emitLineClear(wx, wy, hexColor, multiLine = false) {
-    const count = multiLine ? 12 : 8;
+    const count = multiLine ? 18 : 13;
     for (let i = 0; i < count; i++) {
       const angle = Math.random() * Math.PI * 2;
-      const speed = (multiLine ? 2.8 : 2.1) + Math.random() * 3.4;
+      const speed = (multiLine ? 3.8 : 2.8) + Math.random() * 4.5;
       const col =
         i % 3 === 0
           ? CONFETTI_COLORS[Math.floor(Math.random() * CONFETTI_COLORS.length)]
@@ -268,35 +268,58 @@ export class ParticleSystem {
             : hexColor;
 
       this.#spawnPop(
-        wx + (Math.random() - 0.5) * 0.5,
-        wy + (Math.random() - 0.5) * 0.4,
-        0.45,
+        wx + (Math.random() - 0.5) * 0.65,
+        wy + (Math.random() - 0.5) * 0.5,
+        0.62,
         Math.cos(angle) * speed,
-        Math.sin(angle) * speed + 1.8,
-        1.6 + Math.random() * 2.2,
-        -8.5,
+        Math.sin(angle) * speed + 2.4,
+        2.2 + Math.random() * 3.0,
+        -9.0,
         0.95,
-        0.4 + Math.random() * 0.36,
+        0.48 + Math.random() * 0.44,
+        col
+      );
+    }
+  }
+
+  emitRowShockwaveSparks(worldY, multiLine = false) {
+    const count = multiLine ? 42 : 26;
+    for (let i = 0; i < count; i++) {
+      const x = (Math.random() - 0.5) * 9.8;
+      const col =
+        i % 2 === 0
+          ? 0xffffff
+          : CONFETTI_COLORS[Math.floor(Math.random() * CONFETTI_COLORS.length)];
+      this.#spawnPop(
+        x,
+        worldY + (Math.random() - 0.5) * 0.35,
+        0.78,
+        (Math.random() - 0.5) * 5.2,
+        (Math.random() - 0.35) * 4.2,
+        3.0 + Math.random() * 2.8,
+        -5.5,
+        0.94,
+        0.38 + Math.random() * 0.36,
         col
       );
     }
   }
 
   emitValveVent(platformY, intensity = 1) {
-    const count = Math.min(44, Math.round(18 * intensity));
+    const count = Math.min(58, Math.round(24 * intensity));
     const splashColors = [0xffffff, 0xb8f3ff, 0x5be0ff];
     for (let i = 0; i < count; i++) {
       const side = i % 2 === 0 ? -1 : 1;
       this.#spawnMist(
         side * 4.95,
         platformY - 0.15 + (Math.random() - 0.5) * 0.45,
-        0.5,
-        side * (2.0 + Math.random() * 3.0),
-        1.4 + Math.random() * 2.6,
-        0.6 + Math.random() * 1.1,
+        0.65,
+        side * (2.4 + Math.random() * 3.6),
+        1.8 + Math.random() * 3.2,
+        0.9 + Math.random() * 1.4,
         -2.2,
         0.92,
-        0.4 + Math.random() * 0.38,
+        0.45 + Math.random() * 0.42,
         splashColors[i % splashColors.length]
       );
     }

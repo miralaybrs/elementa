@@ -140,6 +140,11 @@ class ElementaGame {
     this.#bindButtons();
     this.#updateMuteButton();
 
+    this.gyroEnabled = false;
+    this.gyroPermissionAsked = false;
+    this.gyroNeutralBeta = null;
+    this.#initMotionParallax();
+
     window.addEventListener('resize', () => this.sceneManager.resize());
     if (typeof ResizeObserver !== 'undefined') {
       this.resizeObserver = new ResizeObserver(() => this.sceneManager.resize());
@@ -153,6 +158,94 @@ class ElementaGame {
 
     this.lastFrameTime = performance.now();
     requestAnimationFrame(this.#loop);
+  }
+
+  #onDeviceOrientation = (event) => {
+    if (typeof event.gamma !== 'number' || typeof event.beta !== 'number') return;
+    if (this.gyroNeutralBeta === null) {
+      this.gyroNeutralBeta = event.beta;
+    } else {
+      // Gently drift neutral vertical angle so changing posture stays comfortable
+      this.gyroNeutralBeta += (event.beta - this.gyroNeutralBeta) * 0.004;
+    }
+
+    const nx = Math.max(-1, Math.min(1, event.gamma / 26));
+    const ny = Math.max(-1, Math.min(1, (event.beta - this.gyroNeutralBeta) / 22));
+    this.sceneManager.setParallaxInput(nx, -ny, true);
+  };
+
+  #attachGyroListener() {
+    if (this.gyroEnabled) return;
+    this.gyroEnabled = true;
+    this.gyroNeutralBeta = null;
+    window.addEventListener('deviceorientation', this.#onDeviceOrientation, { passive: true });
+  }
+
+  #requestGyroPermission() {
+    if (this.gyroEnabled || this.gyroPermissionAsked) return;
+    if (typeof window === 'undefined' || typeof window.DeviceOrientationEvent === 'undefined') {
+      return;
+    }
+    this.gyroPermissionAsked = true;
+
+    if (typeof window.DeviceOrientationEvent.requestPermission === 'function') {
+      window.DeviceOrientationEvent.requestPermission()
+        .then((res) => {
+          if (res === 'granted') {
+            this.#attachGyroListener();
+          }
+        })
+        .catch(() => {
+          // Ignore if iOS user declines or non-HTTPS context
+        });
+    } else {
+      this.#attachGyroListener();
+    }
+  }
+
+  #initMotionParallax() {
+    // Non-iOS mobile devices expose DeviceOrientationEvent directly without prompt
+    if (
+      typeof window !== 'undefined' &&
+      typeof window.DeviceOrientationEvent !== 'undefined' &&
+      typeof window.DeviceOrientationEvent.requestPermission !== 'function'
+    ) {
+      this.#attachGyroListener();
+    }
+
+    // Desktop mouse pointer parallax fallback (ignored when touch/gyro is active)
+    window.addEventListener(
+      'pointermove',
+      (e) => {
+        if (e.pointerType === 'touch' || this.sceneManager.usingGyro) return;
+        const nx = (e.clientX / Math.max(1, window.innerWidth)) * 2 - 1;
+        const ny = (e.clientY / Math.max(1, window.innerHeight)) * 2 - 1;
+        this.sceneManager.setParallaxInput(nx * 0.65, -ny * 0.45, false);
+      },
+      { passive: true }
+    );
+  }
+
+  #triggerStagePulse(kind = 'clear') {
+    const el = this.dom.stageWrapper;
+    if (el) {
+      el.classList.remove('fx-clear', 'fx-pump', 'fx-surge');
+      void el.offsetWidth;
+      const cls = kind === 'pump' ? 'fx-pump' : kind === 'surge' ? 'fx-surge' : 'fx-clear';
+      el.classList.add(cls);
+      setTimeout(() => el.classList.remove(cls), 360);
+    }
+
+    if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
+      try {
+        if (kind === 'clear') navigator.vibrate([18, 22, 28]);
+        else if (kind === 'pump') navigator.vibrate([30, 20, 40]);
+        else if (kind === 'drop') navigator.vibrate(12);
+        else if (kind === 'surge') navigator.vibrate([26, 18, 26]);
+      } catch {
+        // Ignore if vibration blocked
+      }
+    }
   }
 
   #clearHoldTimer(el) {
@@ -198,11 +291,26 @@ class ElementaGame {
   }
 
   #bindButtons() {
-    this.dom.btnStart.addEventListener('click', () => this.startNewGame());
-    this.dom.btnNextLevel.addEventListener('click', () => this.startNextLevel());
-    this.dom.btnResume.addEventListener('click', () => this.togglePause());
-    this.dom.btnPauseRestart.addEventListener('click', () => this.startNewGame());
-    this.dom.btnRestart.addEventListener('click', () => this.startNewGame());
+    this.dom.btnStart.addEventListener('click', () => {
+      this.#requestGyroPermission();
+      this.startNewGame();
+    });
+    this.dom.btnNextLevel.addEventListener('click', () => {
+      this.#requestGyroPermission();
+      this.startNextLevel();
+    });
+    this.dom.btnResume.addEventListener('click', () => {
+      this.#requestGyroPermission();
+      this.togglePause();
+    });
+    this.dom.btnPauseRestart.addEventListener('click', () => {
+      this.#requestGyroPermission();
+      this.startNewGame();
+    });
+    this.dom.btnRestart.addEventListener('click', () => {
+      this.#requestGyroPermission();
+      this.startNewGame();
+    });
     this.dom.btnPause.addEventListener('click', () => this.togglePause());
     this.dom.btnMute.addEventListener('click', () => {
       this.sound.toggleMute();
@@ -365,6 +473,7 @@ class ElementaGame {
     const moved = this.activePiece.move(dx, dy, this.grid);
     if (moved && dx !== 0) {
       this.sound.playMove();
+      this.sceneManager.triggerMoveTilt(dx);
       this.#onTuckAction(wasGrounded);
     }
     return moved;
@@ -426,6 +535,7 @@ class ElementaGame {
 
     this.sound.playPumpActivate();
     this.sceneManager.triggerPumpEffect(this.flood.visualWaterRows);
+    this.#triggerStagePulse('pump');
     this.#addScore(150 * this.level, true);
 
     if (res.levelCleared) {
@@ -483,6 +593,13 @@ class ElementaGame {
 
     this.sceneManager.triggerLockEffect(lockedCells, this.flood.visualWaterRows, isHardDrop);
     this.sound.playBlockDrop(isCharged, isHardDrop);
+    if (isHardDrop && typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
+      try {
+        navigator.vibrate(12);
+      } catch {
+        // Ignore
+      }
+    }
 
     const pieceCharge = isCharged ? 9 : 4;
     const readyFromDrop = this.flood.addPumpEnergy(pieceCharge);
@@ -504,6 +621,7 @@ class ElementaGame {
         this.flood.visualWaterRows,
         clearResult.count
       );
+      this.#triggerStagePulse('clear');
       this.sound.playLineClear(clearResult.count, this.comboStreak);
 
       if (drainRes.levelCleared) {
@@ -799,6 +917,7 @@ class ElementaGame {
         this.comboStreak = 0;
         this.sound.playWaterRise();
         this.sceneManager.triggerWaterRiseEffect(this.flood.waterLayers);
+        this.#triggerStagePulse('surge');
         this.#spawnPopup('+1.0 m SU YÜKSELDİ!', 'popup-alert');
 
         if (this.activePiece) {

@@ -2,20 +2,23 @@ import * as THREE from 'three';
 import { BLOCK_COLORS, SHAPE_KEYS } from './constants.js';
 
 /**
- * Bright sunlit crystal-studio environment map for glossy toy-gem specular reflections
- * and shimmering liquid-glass chamber rails.
+ * High-contrast sunlit crystal-studio environment map with overhead softbox strip
+ * so every 3D cube's rounded top bevel catches a razor-sharp glossy white specular highlight.
  */
 export function createStudioEnvMap(renderer) {
   const pmrem = new THREE.PMREMGenerator(renderer);
   const envScene = new THREE.Scene();
-  envScene.background = new THREE.Color(0xa6e8ff);
+  envScene.background = new THREE.Color(0x52b6f0);
 
   const panels = [
-    { pos: [0, 10, 6], rot: [Math.PI / 3, 0, 0], size: [20, 9], color: 0xffffff },
-    { pos: [-11, 4, 5], rot: [0, Math.PI / 2.3, 0], size: [11, 13], color: 0xfff3d9 },
-    { pos: [11, 3, 5], rot: [0, -Math.PI / 2.3, 0], size: [11, 13], color: 0xc2f6ff },
-    { pos: [0, -9, 6], rot: [-Math.PI / 2.5, 0, 0], size: [16, 7], color: 0x42dcff },
-    { pos: [0, 2, -10], rot: [0, 0, 0], size: [16, 16], color: 0xe8f9ff },
+    // Crisp bright overhead & front-top softbox strips for glossy top-bevel gleam
+    { pos: [0, 11, 7], rot: [Math.PI / 2.6, 0, 0], size: [24, 6], color: 0xffffff },
+    { pos: [0, 6, 12], rot: [Math.PI / 6, 0, 0], size: [20, 4.5], color: 0xffffff },
+    // Warm sunlit left rim + cool aqua right rim for rich 3D side-face contrast
+    { pos: [-11, 3, 6], rot: [0, Math.PI / 2.3, 0], size: [10, 16], color: 0xfff4d8 },
+    { pos: [11, 2, 6], rot: [0, -Math.PI / 2.3, 0], size: [10, 16], color: 0xbef5ff },
+    // Lower aqua water-bounce reflection
+    { pos: [0, -10, 6], rot: [-Math.PI / 2.4, 0, 0], size: [18, 8], color: 0x22c8ff },
   ];
 
   const disposables = [];
@@ -29,7 +32,7 @@ export function createStudioEnvMap(renderer) {
     disposables.push(geo, mat);
   }
 
-  const rt = pmrem.fromScene(envScene, 0.04);
+  const rt = pmrem.fromScene(envScene, 0.035);
   for (const d of disposables) d.dispose();
   pmrem.dispose();
   return rt;
@@ -48,6 +51,12 @@ function drawFourPointStar(ctx, cx, cy, outerR, innerR) {
   ctx.closePath();
 }
 
+/**
+ * Clean sculptural 3D lacquered cube face texture:
+ * - Pure rich color saturation with smooth top-to-bottom glossy studio gradient
+ * - Crisp bright top specular rim & subtle bottom/side seam AO so stacked cubes pop in 3D
+ * - Glowing white-gold 4-point star emblem on charged 2x Pump bonus blocks
+ */
 function createGlossyBlockTexture(colorKey, charged = false) {
   const size = 256;
   const canvas = document.createElement('canvas');
@@ -57,72 +66,50 @@ function createGlossyBlockTexture(colorKey, charged = false) {
 
   const meta = BLOCK_COLORS[colorKey];
 
-  // Rich glossy jewel-candy diagonal gradient
-  const grad = ctx.createLinearGradient(0, 0, size, size);
-  grad.addColorStop(0, meta.light);
-  grad.addColorStop(0.46, meta.cssColor);
+  // Deep saturated candy-lacquer vertical gradient (vivid body, glossy rich base)
+  const grad = ctx.createLinearGradient(0, 0, 0, size);
+  grad.addColorStop(0, meta.cssColor);
+  grad.addColorStop(0.58, meta.cssColor);
   grad.addColorStop(1, meta.dark);
   ctx.fillStyle = grad;
   ctx.fillRect(0, 0, size, size);
 
-  // Soft translucent glass pill inner cushion
-  const pad = 18;
-  ctx.save();
-  ctx.beginPath();
-  ctx.roundRect(pad, pad, size - pad * 2, size - pad * 2, 38);
-  const innerGrad = ctx.createLinearGradient(pad, pad, pad, size - pad);
-  innerGrad.addColorStop(0, 'rgba(255, 255, 255, 0.52)');
-  innerGrad.addColorStop(0.32, 'rgba(255, 255, 255, 0.12)');
-  innerGrad.addColorStop(0.7, 'rgba(0, 0, 0, 0.04)');
-  innerGrad.addColorStop(1, 'rgba(0, 0, 0, 0.24)');
-  ctx.fillStyle = innerGrad;
-  ctx.fill();
+  // Razor-crisp bright specular highlight right along the upper bevel edge
+  const topRim = ctx.createLinearGradient(0, 0, 0, 22);
+  topRim.addColorStop(0, 'rgba(255, 255, 255, 0.78)');
+  topRim.addColorStop(0.5, 'rgba(255, 255, 255, 0.16)');
+  topRim.addColorStop(1, 'rgba(255, 255, 255, 0)');
+  ctx.fillStyle = topRim;
+  ctx.fillRect(0, 0, size, 22);
 
-  ctx.lineWidth = 4.5;
-  ctx.strokeStyle = 'rgba(255, 255, 255, 0.45)';
-  ctx.stroke();
-  ctx.restore();
-
-  // Top-left liquid-glass specular pill sheen
-  ctx.save();
-  ctx.fillStyle = 'rgba(255, 255, 255, 0.56)';
-  ctx.beginPath();
-  ctx.ellipse(94, 54, 52, 16, -0.16, 0, Math.PI * 2);
-  ctx.fill();
-
-  ctx.fillStyle = 'rgba(255, 255, 255, 0.82)';
-  ctx.beginPath();
-  ctx.arc(50, 48, 8.5, 0, Math.PI * 2);
-  ctx.fill();
-
-  // Subtle bottom-right inner caustic bounce glow (gives real glass jewel depth)
-  const bounceGrad = ctx.createRadialGradient(
-    size * 0.72,
-    size * 0.8,
-    4,
-    size * 0.72,
-    size * 0.8,
-    56
-  );
-  bounceGrad.addColorStop(0, 'rgba(255, 255, 255, 0.34)');
-  bounceGrad.addColorStop(1, 'rgba(255, 255, 255, 0)');
-  ctx.fillStyle = bounceGrad;
+  // Tight glossy top-right bevel glint
+  const cornerGlow = ctx.createRadialGradient(size - 20, 20, 1, size - 20, 20, 58);
+  cornerGlow.addColorStop(0, 'rgba(255, 255, 255, 0.62)');
+  cornerGlow.addColorStop(0.45, 'rgba(255, 255, 255, 0.12)');
+  cornerGlow.addColorStop(1, 'rgba(255, 255, 255, 0)');
+  ctx.fillStyle = cornerGlow;
   ctx.fillRect(0, 0, size, size);
+
+  // Crisp subtle dark crease along outer edges so adjacent 3D cubes pop cleanly
+  ctx.save();
+  ctx.strokeStyle = 'rgba(4, 10, 28, 0.34)';
+  ctx.lineWidth = 10;
+  ctx.strokeRect(0, 0, size, size);
   ctx.restore();
 
   // Supercharged star emblem for 2x Pump Energy bonus pieces
   if (charged) {
     ctx.save();
-    ctx.strokeStyle = 'rgba(255, 248, 194, 0.92)';
+    ctx.strokeStyle = 'rgba(255, 250, 195, 0.94)';
     ctx.lineWidth = 7;
     ctx.beginPath();
-    ctx.roundRect(14, 14, size - 28, size - 28, 38);
+    ctx.roundRect(14, 14, size - 28, size - 28, 34);
     ctx.stroke();
 
-    ctx.shadowColor = 'rgba(255, 242, 148, 0.95)';
-    ctx.shadowBlur = 22;
-    ctx.fillStyle = '#fffdf0';
-    drawFourPointStar(ctx, size / 2, size / 2 + 2, 48, 16);
+    ctx.shadowColor = 'rgba(255, 245, 165, 0.98)';
+    ctx.shadowBlur = 24;
+    ctx.fillStyle = '#fffef2';
+    drawFourPointStar(ctx, size / 2, size / 2 + 2, 46, 15);
     ctx.fill();
     ctx.restore();
   }
@@ -146,30 +133,39 @@ export function createBlockMaterials() {
     const chargedMap = createGlossyBlockTexture(key, true);
     textures.push(normalMap, chargedMap);
 
-    materials[key] = new THREE.MeshStandardMaterial({
+    materials[key] = new THREE.MeshPhysicalMaterial({
       map: normalMap,
-      roughness: 0.16,
-      metalness: 0.08,
-      envMapIntensity: 1.05,
+      emissive: new THREE.Color(meta.color),
+      emissiveIntensity: 0.14,
+      roughness: 0.18,
+      metalness: 0.02,
+      clearcoat: 1.0,
+      clearcoatRoughness: 0.04,
+      reflectivity: 1.0,
+      envMapIntensity: 0.72,
     });
 
-    chargedMaterials[key] = new THREE.MeshStandardMaterial({
+    chargedMaterials[key] = new THREE.MeshPhysicalMaterial({
       map: chargedMap,
       emissive: new THREE.Color(meta.color),
-      emissiveIntensity: 0.28,
-      roughness: 0.12,
-      metalness: 0.14,
-      envMapIntensity: 1.25,
+      emissiveIntensity: 0.34,
+      roughness: 0.14,
+      metalness: 0.05,
+      clearcoat: 1.0,
+      clearcoatRoughness: 0.03,
+      reflectivity: 1.0,
+      envMapIntensity: 0.9,
     });
 
-    ghostMaterials[key] = new THREE.MeshStandardMaterial({
+    ghostMaterials[key] = new THREE.MeshPhysicalMaterial({
       color: meta.color,
       emissive: new THREE.Color(meta.color),
-      emissiveIntensity: 0.08,
+      emissiveIntensity: 0.12,
       transparent: true,
-      opacity: 0.17,
-      roughness: 0.3,
+      opacity: 0.16,
+      roughness: 0.25,
       metalness: 0.0,
+      clearcoat: 0.6,
       depthWrite: false,
     });
   }
@@ -267,32 +263,32 @@ export function createAnimatedBackdropMaterial(cols = 10, rows = 20) {
       void main() {
         float t = uTime * 0.42;
 
-        // Luminous sunlit coastal-sky base gradient
-        vec3 topSky = vec3(0.75, 0.93, 1.0);
-        vec3 midSky = vec3(0.84, 0.96, 1.0);
-        vec3 lowSky = vec3(0.70, 0.92, 0.99);
+        // Luminous vibrant sunlit sky-aqua base gradient (bright & joyful, with crisp contrast for white-rimmed 3D cubes)
+        vec3 topSky = vec3(0.45, 0.79, 0.99);
+        vec3 midSky = vec3(0.58, 0.86, 1.0);
+        vec3 lowSky = vec3(0.36, 0.75, 0.98);
         vec3 col = mix(lowSky, midSky, smoothstep(0.0, 0.55, vUv.y));
         col = mix(col, topSky, smoothstep(0.5, 1.0, vUv.y));
 
-        // Gently flowing pastel liquid aurora ribbons (mint-aqua, soft peach-sun, dreamy lilac)
+        // Gently flowing sunlit liquid aurora ribbons (tropical mint, warm sun-cream, soft sky-periwinkle)
         float w1 = sin(vUv.x * 3.8 + vUv.y * 2.6 - t * 1.15) * 0.5 + 0.5;
         float w2 = cos(vUv.x * 2.7 - vUv.y * 3.4 + t * 0.9) * 0.5 + 0.5;
         float w3 = sin((vUv.x - vUv.y * 0.7) * 4.2 + t * 0.75) * 0.5 + 0.5;
 
-        vec3 mintRibbon = vec3(0.68, 0.97, 0.95);
-        vec3 sunRibbon  = vec3(1.0, 0.95, 0.85);
-        vec3 lilacRibbon = vec3(0.85, 0.88, 1.0);
+        vec3 mintRibbon  = vec3(0.42, 0.92, 0.92);
+        vec3 sunRibbon   = vec3(0.96, 0.93, 0.84);
+        vec3 lilacRibbon = vec3(0.64, 0.76, 1.0);
 
         col = mix(col, mintRibbon, w1 * 0.28);
-        col = mix(col, sunRibbon, w2 * 0.22 * smoothstep(0.25, 1.0, vUv.y));
-        col = mix(col, lilacRibbon, w3 * 0.2 * smoothstep(0.0, 0.75, vUv.y));
+        col = mix(col, sunRibbon, w2 * 0.18 * smoothstep(0.28, 1.0, vUv.y));
+        col = mix(col, lilacRibbon, w3 * 0.22 * smoothstep(0.0, 0.75, vUv.y));
 
         // Soft diagonal swaying sunlight rays from upper left
         float rayCoord = vUv.x * 1.35 - vUv.y * 0.55;
         float ray1 = pow(0.5 + 0.5 * sin(rayCoord * 7.5 + sin(t * 0.8) * 1.1), 4.0);
         float ray2 = pow(0.5 + 0.5 * sin(rayCoord * 12.0 - t * 0.65), 6.0);
         float rayMask = smoothstep(0.15, 0.98, vUv.y);
-        col += vec3(1.0, 0.99, 0.94) * (ray1 * 0.13 + ray2 * 0.08) * rayMask;
+        col += vec3(1.0, 0.99, 0.94) * (ray1 * 0.16 + ray2 * 0.1) * rayMask;
 
         // Soft drifting sunlit bokeh light orbs
         float orbSum = 0.0;

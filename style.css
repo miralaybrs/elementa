@@ -391,10 +391,54 @@ button {
   border-radius: var(--radius-lg);
   overflow: hidden;
   border: 1.5px solid rgba(255, 255, 255, 0.86);
-  background: linear-gradient(180deg, rgba(214, 244, 255, 0.55) 0%, rgba(164, 228, 255, 0.42) 100%);
+  background: linear-gradient(180deg, rgba(160, 224, 255, 0.52) 0%, rgba(114, 206, 252, 0.44) 100%);
   box-shadow:
     0 10px 28px rgba(10, 92, 158, 0.14),
     inset 0 1px 1px rgba(255, 255, 255, 0.9);
+  will-change: transform, box-shadow;
+}
+
+.stage-wrapper.fx-clear {
+  animation: stage-clear-pop 0.34s cubic-bezier(0.22, 1.35, 0.36, 1);
+}
+
+.stage-wrapper.fx-pump {
+  animation: stage-pump-pop 0.38s cubic-bezier(0.22, 1.35, 0.36, 1);
+}
+
+.stage-wrapper.fx-surge {
+  animation: stage-surge-jolt 0.34s ease-out;
+}
+
+@keyframes stage-clear-pop {
+  0% { transform: scale(1) translate(0, 0); box-shadow: 0 0 0 rgba(255, 255, 255, 0); }
+  22% {
+    transform: scale(1.016) translate(-2px, 2px);
+    box-shadow: 0 0 28px rgba(255, 245, 165, 0.85), inset 0 0 18px rgba(255, 255, 255, 0.8);
+  }
+  52% { transform: scale(0.994) translate(2px, -1px); }
+  100% { transform: scale(1) translate(0, 0); }
+}
+
+@keyframes stage-pump-pop {
+  0% { transform: scale(1); }
+  25% {
+    transform: scale(1.02);
+    box-shadow: 0 0 32px rgba(84, 234, 255, 0.95), inset 0 0 22px rgba(215, 252, 255, 0.9);
+  }
+  60% { transform: scale(0.992); }
+  100% { transform: scale(1); }
+}
+
+@keyframes stage-surge-jolt {
+  0% { transform: translate(0, 0); }
+  25% {
+    transform: translate(-3px, -3px);
+    box-shadow: 0 0 24px rgba(255, 68, 92, 0.72), inset 0 0 14px rgba(255, 120, 138, 0.65);
+  }
+  55% { transform: translate(3px, 2px); }
+  80% { transform: translate(-1.5px, 1px); }
+  100% { transform: translate(0, 0); }
 }
 
 .canvas-container {
