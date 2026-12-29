@@ -188,12 +188,25 @@
           </aside>
         </div>
 
-        <footer class="touch-controls" aria-label="Oyun Kontrolleri">
-          <button id="touch-left" class="touch-btn" type="button" aria-label="Sola Taşı">◀</button>
-          <button id="touch-rotate" class="touch-btn" type="button" aria-label="Döndür">↻</button>
-          <button id="touch-down" class="touch-btn" type="button" aria-label="Yumuşak İniş">▼</button>
-          <button id="touch-drop" class="touch-btn touch-btn-accent" type="button" aria-label="Anında Bırak">⤓</button>
-          <button id="touch-right" class="touch-btn" type="button" aria-label="Sağa Taşı">▶</button>
+        <footer class="touch-controls" aria-label="Dokunmatik Oyun Kontrolleri">
+          <div class="pad-left" aria-label="Yön Kontrolleri">
+            <div class="pad-lr-row">
+              <button id="touch-left" class="touch-btn touch-btn-dir" type="button" aria-label="Sola Taşı">◀</button>
+              <button id="touch-right" class="touch-btn touch-btn-dir" type="button" aria-label="Sağa Taşı">▶</button>
+            </div>
+            <button id="touch-down" class="touch-btn touch-btn-soft" type="button" aria-label="Yumuşak İniş">
+              <span>▼</span><small>İN</small>
+            </button>
+          </div>
+
+          <div class="pad-right" aria-label="Aksiyon Kontrolleri">
+            <button id="touch-rotate" class="touch-btn touch-btn-rotate" type="button" aria-label="Döndür">
+              <span>↻</span><small>DÖNDÜR</small>
+            </button>
+            <button id="touch-drop" class="touch-btn touch-btn-accent" type="button" aria-label="Anında Bırak">
+              <span>⤓</span><small>BIRAK</small>
+            </button>
+          </div>
         </footer>
       </section>
     </main>

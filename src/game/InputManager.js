@@ -118,6 +118,9 @@ export class InputManager {
     if (event.touches.length !== 1) {
       return;
     }
+    if (event.target && event.target.closest('button, .overlay-card.visible')) {
+      return;
+    }
     const touch = event.touches[0];
     this.touchState = {
       startX: touch.clientX,
@@ -125,6 +128,7 @@ export class InputManager {
       lastStepX: touch.clientX,
       lastStepY: touch.clientY,
       startTime: performance.now(),
+      axis: null,
       movedHorizontally: false,
       movedVertically: false,
       maxDist: 0,
@@ -142,25 +146,34 @@ export class InputManager {
     const totalDy = touch.clientY - this.touchState.startY;
     this.touchState.maxDist = Math.max(this.touchState.maxDist, Math.hypot(totalDx, totalDy));
 
-    let stepDx = touch.clientX - this.touchState.lastStepX;
-    while (Math.abs(stepDx) >= SWIPE_STEP_PX) {
-      if (stepDx > 0) {
-        this.#emit('moveRight');
-        this.touchState.lastStepX += SWIPE_STEP_PX;
-      } else {
-        this.#emit('moveLeft');
-        this.touchState.lastStepX -= SWIPE_STEP_PX;
-      }
-      this.touchState.movedHorizontally = true;
-      stepDx = touch.clientX - this.touchState.lastStepX;
+    // Lock gesture axis once displacement passes deadzone so steering never triggers accidental drops
+    if (!this.touchState.axis && this.touchState.maxDist >= 14) {
+      this.touchState.axis = Math.abs(totalDx) >= Math.abs(totalDy) ? 'x' : 'y';
+      this.touchState.lastStepX = touch.clientX;
+      this.touchState.lastStepY = touch.clientY;
     }
 
-    let stepDy = touch.clientY - this.touchState.lastStepY;
-    while (stepDy >= SWIPE_STEP_PX) {
-      this.#emit('softDrop');
-      this.touchState.lastStepY += SWIPE_STEP_PX;
-      this.touchState.movedVertically = true;
-      stepDy = touch.clientY - this.touchState.lastStepY;
+    if (this.touchState.axis === 'x') {
+      let stepDx = touch.clientX - this.touchState.lastStepX;
+      while (Math.abs(stepDx) >= SWIPE_STEP_PX) {
+        if (stepDx > 0) {
+          this.#emit('moveRight');
+          this.touchState.lastStepX += SWIPE_STEP_PX;
+        } else {
+          this.#emit('moveLeft');
+          this.touchState.lastStepX -= SWIPE_STEP_PX;
+        }
+        this.touchState.movedHorizontally = true;
+        stepDx = touch.clientX - this.touchState.lastStepX;
+      }
+    } else if (this.touchState.axis === 'y') {
+      let stepDy = touch.clientY - this.touchState.lastStepY;
+      while (stepDy >= SWIPE_STEP_PX) {
+        this.#emit('softDrop');
+        this.touchState.lastStepY += SWIPE_STEP_PX;
+        this.touchState.movedVertically = true;
+        stepDy = touch.clientY - this.touchState.lastStepY;
+      }
     }
   };
 
@@ -177,9 +190,10 @@ export class InputManager {
     const dy = endY - this.touchState.startY;
 
     if (
+      this.touchState.axis !== 'x' &&
       !this.touchState.movedHorizontally &&
       dy >= HARD_DROP_FLICK_PX &&
-      Math.abs(dy) > Math.abs(dx) * 1.5 &&
+      Math.abs(dy) > Math.abs(dx) * 1.8 &&
       duration <= HARD_DROP_FLICK_MS
     ) {
       this.#emit('hardDrop');

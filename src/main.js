@@ -169,6 +169,11 @@ class ElementaGame {
 
     el.addEventListener('pointerdown', (e) => {
       e.preventDefault();
+      try {
+        el.setPointerCapture(e.pointerId);
+      } catch {
+        // Ignore if capture unsupported
+      }
       fn();
       if (!repeatable) return;
 
@@ -176,14 +181,14 @@ class ElementaGame {
       const delayId = setTimeout(() => {
         const repeatId = setInterval(fn, repeatIntervalMs);
         this.activeHoldTimers.set(el, { delayId, repeatId });
-      }, 170);
+      }, 155);
       this.activeHoldTimers.set(el, { delayId, repeatId: null });
     });
 
     const stop = () => this.#clearHoldTimer(el);
     el.addEventListener('pointerup', stop);
     el.addEventListener('pointercancel', stop);
-    el.addEventListener('pointerleave', stop);
+    el.addEventListener('lostpointercapture', stop);
   }
 
   #bindButtons() {

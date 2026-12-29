@@ -681,9 +681,23 @@ body {
 
 .touch-controls {
   display: grid;
-  grid-template-columns: repeat(5, 1fr);
-  gap: 8px;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
   flex-shrink: 0;
+  padding-top: 2px;
+}
+
+.pad-left,
+.pad-right {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.pad-lr-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 7px;
 }
 
 .touch-btn {
@@ -692,27 +706,67 @@ body {
   background: var(--glass-bg);
   color: var(--text-primary);
   border-radius: var(--radius-md);
-  height: 52px;
+  height: 50px;
+  font-family: var(--font-sans);
   font-size: 1.18rem;
   font-weight: 700;
   cursor: pointer;
-  transition: background-color 0.12s ease, transform 0.08s ease;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  transition: background-color 0.1s ease, transform 0.08s ease;
   -webkit-tap-highlight-color: transparent;
+  touch-action: none;
+}
+
+.touch-btn small {
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  opacity: 0.85;
+}
+
+.touch-btn-soft {
+  height: 42px;
+  font-size: 0.95rem;
+  background: rgba(18, 25, 34, 0.72);
+  color: var(--text-secondary);
+}
+
+.touch-btn-rotate {
+  height: 50px;
+  background: rgba(84, 200, 255, 0.14);
+  border-color: rgba(84, 200, 255, 0.34);
+  color: #a8e4ff;
 }
 
 .touch-btn:active {
-  background: rgba(255, 255, 255, 0.18);
+  background: rgba(255, 255, 255, 0.2);
   transform: scale(0.96);
 }
 
+.touch-btn-rotate:active {
+  background: rgba(84, 200, 255, 0.3);
+}
+
 .touch-btn-accent {
+  height: 42px;
+  font-size: 0.98rem;
   background: rgba(224, 145, 69, 0.22);
-  border-color: rgba(224, 145, 69, 0.42);
+  border-color: rgba(224, 145, 69, 0.44);
   color: #ffd089;
 }
 
 .touch-btn-accent:active {
-  background: rgba(224, 145, 69, 0.36);
+  background: rgba(224, 145, 69, 0.38);
+}
+
+/* On desktop with mouse + keyboard, give maximum height to the 9:16 3D chamber */
+@media (hover: hover) and (pointer: fine) and (min-width: 760px) {
+  .touch-controls {
+    display: none;
+  }
 }
 
 @media (max-width: 540px) {
@@ -728,6 +782,6 @@ body {
     border: none;
     border-radius: 0;
     box-shadow: none;
-    padding: max(8px, env(safe-area-inset-top)) 8px max(10px, env(safe-area-inset-bottom));
+    padding: max(8px, env(safe-area-inset-top)) 8px calc(14px + env(safe-area-inset-bottom));
   }
 }
