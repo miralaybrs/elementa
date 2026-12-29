@@ -460,6 +460,70 @@ body {
   border-color: rgba(154, 240, 255, 0.65);
 }
 
+/* Diegetic live meter level floating smoothly directly on the 3D water */
+.water-depth-hud {
+  position: absolute;
+  left: 50%;
+  top: 82%;
+  transform: translate(-50%, -50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1px;
+  padding: 5px 14px;
+  border-radius: 999px;
+  background: rgba(6, 22, 40, 0.44);
+  border: 1px solid rgba(154, 232, 255, 0.34);
+  box-shadow: 0 4px 16px rgba(0, 18, 40, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.22);
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.22s ease, border-color 0.2s ease, background-color 0.2s ease;
+  z-index: 4;
+}
+
+.water-depth-hud.visible {
+  opacity: 1;
+}
+
+.water-depth-val {
+  font-family: var(--font-mono);
+  font-size: 1.02rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  font-variant-numeric: tabular-nums;
+  color: #eefaff;
+  text-shadow: 0 2px 8px rgba(0, 26, 56, 0.85);
+  line-height: 1.05;
+}
+
+.water-depth-sub {
+  font-size: 0.52rem;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  color: rgba(190, 238, 255, 0.82);
+  line-height: 1;
+}
+
+.water-depth-hud.is-warning {
+  background: rgba(120, 18, 24, 0.52);
+  border-color: rgba(255, 130, 130, 0.65);
+}
+
+.water-depth-hud.is-warning .water-depth-sub {
+  color: #ffc2c2;
+}
+
+.water-depth-hud.is-frozen {
+  background: rgba(16, 74, 104, 0.52);
+  border-color: rgba(180, 246, 255, 0.72);
+}
+
+.water-depth-hud.is-frozen .water-depth-val {
+  color: #e2fcff;
+}
+
 .popup-layer {
   position: absolute;
   inset: 0;
@@ -474,11 +538,11 @@ body {
   top: 42%;
   transform: translate(-50%, 0);
   font-family: var(--font-sans);
-  font-size: 1.05rem;
+  font-size: 1.08rem;
   font-weight: 700;
   letter-spacing: 0.05em;
   color: #ffffff;
-  text-shadow: 0 3px 12px rgba(0, 0, 0, 0.8);
+  text-shadow: 0 3px 14px rgba(0, 0, 0, 0.85);
   white-space: nowrap;
   animation: popup-rise 0.95s cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
@@ -489,7 +553,7 @@ body {
 }
 
 .float-popup.popup-seal {
-  font-size: 1.32rem;
+  font-size: 1.34rem;
   color: #62f2b0;
 }
 
@@ -518,10 +582,11 @@ body {
   top: 40px;
   left: 50%;
   transform: translate(-50%, -6px);
-  padding: 5px 13px;
+  padding: 5px 14px;
   border-radius: 999px;
-  background: rgba(13, 19, 27, 0.9);
-  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(11, 18, 28, 0.9);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.15);
   backdrop-filter: blur(10px);
   font-size: 0.78rem;
   font-weight: 700;
@@ -541,7 +606,7 @@ body {
 
 .event-banner.is-highlight {
   color: #7ee8ff;
-  border-color: rgba(126, 232, 255, 0.45);
+  border-color: rgba(126, 232, 255, 0.5);
 }
 
 .overlay-card {
@@ -554,9 +619,9 @@ body {
   gap: 13px;
   padding: 20px 16px;
   text-align: center;
-  background: rgba(10, 14, 20, 0.76);
-  backdrop-filter: blur(9px);
-  -webkit-backdrop-filter: blur(9px);
+  background: radial-gradient(circle at 50% 35%, rgba(18, 28, 42, 0.84) 0%, rgba(8, 12, 18, 0.88) 100%);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
   opacity: 0;
   pointer-events: none;
   transition: opacity 0.22s ease;
@@ -569,17 +634,18 @@ body {
 }
 
 .stars-row {
-  font-size: 1.7rem;
+  font-size: 1.85rem;
   letter-spacing: 0.18em;
   color: #ffd369;
-  text-shadow: 0 2px 14px rgba(255, 211, 105, 0.45);
+  text-shadow: 0 3px 16px rgba(255, 211, 105, 0.55);
 }
 
 .overlay-title {
-  font-size: 1.48rem;
+  font-size: 1.56rem;
   font-weight: 700;
-  letter-spacing: 0.12em;
+  letter-spacing: 0.13em;
   color: var(--text-primary);
+  text-shadow: 0 2px 12px rgba(0, 0, 0, 0.5);
 }
 
 .overlay-subtitle {
@@ -602,10 +668,11 @@ body {
   flex-direction: column;
   gap: 8px;
   text-align: left;
-  padding: 11px 12px;
+  padding: 12px 13px;
   border-radius: var(--radius-md);
-  background: rgba(18, 25, 34, 0.78);
-  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: linear-gradient(180deg, rgba(24, 34, 48, 0.82) 0%, rgba(14, 20, 29, 0.86) 100%);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.1), 0 10px 24px rgba(0, 0, 0, 0.35);
 }
 
 .metal-mini-list li {
@@ -613,7 +680,7 @@ body {
   align-items: flex-start;
   gap: 8px;
   font-size: 0.73rem;
-  line-height: 1.35;
+  line-height: 1.38;
   color: var(--text-secondary);
 }
 
@@ -627,23 +694,23 @@ body {
   border-radius: 3.5px;
   flex-shrink: 0;
   margin-top: 2px;
-  box-shadow: inset 0 1px 1px rgba(255, 255, 255, 0.35);
+  box-shadow: inset 0 1px 1px rgba(255, 255, 255, 0.45), 0 1px 3px rgba(0, 0, 0, 0.4);
 }
 
 .swatch-aluminum {
-  background: var(--aluminum);
+  background: linear-gradient(135deg, #d4e4f5, #8fa5be);
 }
 
 .swatch-bronze {
-  background: var(--bronze);
+  background: linear-gradient(135deg, #f0b673, #a8682b);
 }
 
 .swatch-iron {
-  background: var(--iron);
+  background: linear-gradient(135deg, #8999ad, #4a5566);
 }
 
 .swatch-water {
-  background: var(--water);
+  background: linear-gradient(135deg, #5cd1ff, #1277c7);
 }
 
 .gesture-hint {
@@ -669,10 +736,11 @@ body {
 }
 
 .summary-item {
-  background: rgba(255, 255, 255, 0.05);
-  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.07) 0%, rgba(255, 255, 255, 0.03) 100%);
+  border: 1px solid rgba(255, 255, 255, 0.1);
   border-radius: var(--radius-md);
   padding: 9px 8px;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
 }
 
 .summary-item dt {
@@ -694,42 +762,37 @@ body {
   appearance: none;
   border: none;
   border-radius: var(--radius-md);
-  padding: 11px 18px;
+  padding: 12px 20px;
   font-family: var(--font-sans);
-  font-size: 0.9rem;
-  font-weight: 600;
-  letter-spacing: 0.03em;
+  font-size: 0.92rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
   cursor: pointer;
-  transition: transform 0.14s ease, background-color 0.16s ease;
+  transition: transform 0.12s ease, filter 0.16s ease, box-shadow 0.16s ease;
   -webkit-tap-highlight-color: transparent;
 }
 
 .btn:hover {
   transform: translateY(-1px);
+  filter: brightness(1.06);
 }
 
 .btn:active {
-  transform: translateY(0);
+  transform: translateY(1px);
 }
 
 .btn-primary {
-  background: var(--accent);
-  color: #11151b;
-  min-width: 175px;
-}
-
-.btn-primary:hover {
-  background: var(--accent-hover);
+  background: linear-gradient(180deg, #f2a85a 0%, #cf792a 100%);
+  color: #10151c;
+  min-width: 185px;
+  box-shadow: 0 6px 20px rgba(224, 145, 69, 0.36), inset 0 1px 0 rgba(255, 236, 209, 0.55);
 }
 
 .btn-secondary {
-  background: rgba(255, 255, 255, 0.09);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.12) 0%, rgba(255, 255, 255, 0.06) 100%);
   color: var(--text-primary);
-  border: 1px solid rgba(255, 255, 255, 0.11);
-}
-
-.btn-secondary:hover {
-  background: rgba(255, 255, 255, 0.15);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12);
 }
 
 .touch-controls {
@@ -755,8 +818,8 @@ body {
 
 .touch-btn {
   appearance: none;
-  border: 1px solid var(--glass-border);
-  background: var(--glass-bg);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: linear-gradient(180deg, rgba(32, 43, 58, 0.92) 0%, rgba(18, 25, 35, 0.95) 100%);
   color: var(--text-primary);
   border-radius: var(--radius-md);
   height: 50px;
@@ -768,7 +831,8 @@ body {
   align-items: center;
   justify-content: center;
   gap: 6px;
-  transition: background-color 0.1s ease, transform 0.08s ease;
+  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.38), inset 0 1px 0 rgba(255, 255, 255, 0.14);
+  transition: background-color 0.08s ease, transform 0.07s ease, box-shadow 0.08s ease;
   -webkit-tap-highlight-color: transparent;
   touch-action: none;
 }
@@ -777,42 +841,44 @@ body {
   font-size: 0.68rem;
   font-weight: 700;
   letter-spacing: 0.08em;
-  opacity: 0.85;
+  opacity: 0.88;
 }
 
 .touch-btn-soft {
   height: 42px;
   font-size: 0.95rem;
-  background: rgba(18, 25, 34, 0.72);
+  background: linear-gradient(180deg, rgba(24, 33, 46, 0.88) 0%, rgba(14, 20, 29, 0.94) 100%);
   color: var(--text-secondary);
 }
 
 .touch-btn-rotate {
   height: 50px;
-  background: rgba(84, 200, 255, 0.14);
-  border-color: rgba(84, 200, 255, 0.34);
-  color: #a8e4ff;
+  background: linear-gradient(180deg, rgba(46, 152, 214, 0.34) 0%, rgba(20, 82, 130, 0.42) 100%);
+  border-color: rgba(112, 212, 255, 0.42);
+  color: #bcecff;
+  box-shadow: 0 4px 12px rgba(10, 62, 108, 0.35), inset 0 1px 0 rgba(178, 236, 255, 0.28);
 }
 
 .touch-btn:active {
-  background: rgba(255, 255, 255, 0.2);
-  transform: scale(0.96);
+  transform: translateY(1.5px) scale(0.97);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.4), inset 0 1px 2px rgba(0, 0, 0, 0.3);
 }
 
 .touch-btn-rotate:active {
-  background: rgba(84, 200, 255, 0.3);
+  background: linear-gradient(180deg, rgba(64, 178, 240, 0.46) 0%, rgba(26, 102, 158, 0.54) 100%);
 }
 
 .touch-btn-accent {
   height: 42px;
   font-size: 0.98rem;
-  background: rgba(224, 145, 69, 0.22);
-  border-color: rgba(224, 145, 69, 0.44);
-  color: #ffd089;
+  background: linear-gradient(180deg, rgba(232, 146, 62, 0.34) 0%, rgba(168, 92, 28, 0.42) 100%);
+  border-color: rgba(245, 174, 96, 0.48);
+  color: #ffdb9e;
+  box-shadow: 0 4px 12px rgba(115, 58, 12, 0.32), inset 0 1px 0 rgba(255, 224, 178, 0.28);
 }
 
 .touch-btn-accent:active {
-  background: rgba(224, 145, 69, 0.38);
+  background: linear-gradient(180deg, rgba(245, 162, 78, 0.5) 0%, rgba(188, 106, 36, 0.56) 100%);
 }
 
 /* On desktop with mouse + keyboard, give maximum height to the 9:16 3D chamber */

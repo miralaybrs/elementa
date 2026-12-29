@@ -57,6 +57,9 @@ class ElementaGame {
       nextMeta: document.getElementById('next-meta'),
       fpsCounter: document.getElementById('fps-counter'),
       statusPill: document.getElementById('status-pill'),
+      waterDepthHud: document.getElementById('water-depth-hud'),
+      waterDepthVal: document.getElementById('water-depth-val'),
+      waterDepthSub: document.getElementById('water-depth-sub'),
       popupLayer: document.getElementById('popup-layer'),
       score: document.getElementById('hud-score'),
       best: document.getElementById('hud-best'),
@@ -807,6 +810,38 @@ class ElementaGame {
     }
   }
 
+  #updateWaterDepthHud() {
+    if (!this.dom.waterDepthHud) return;
+    const activeVisible =
+      this.state === GAME_STATES.PLAYING ||
+      this.state === GAME_STATES.PAUSED;
+
+    const proj = this.sceneManager.getWaterHudPosition();
+    const show = activeVisible && proj.visible && this.flood.visualWaterRows >= 0.9;
+
+    this.dom.waterDepthHud.classList.toggle('visible', show);
+    if (!show) return;
+
+    const isFrozen = this.flood.isFrozen();
+    const isWarning = this.flood.isWarning();
+    const meters = Math.max(0, this.flood.visualWaterRows).toFixed(1);
+
+    this.dom.waterDepthHud.style.top = `${Math.round(proj.yPx)}px`;
+    this.dom.waterDepthHud.classList.toggle('is-frozen', isFrozen);
+    this.dom.waterDepthHud.classList.toggle('is-warning', isWarning);
+
+    if (isFrozen) {
+      this.dom.waterDepthVal.textContent = `❄ ${meters} m`;
+      this.dom.waterDepthSub.textContent = `DONDU · ${Math.ceil(this.flood.freezeRemainingSec)}s`;
+    } else if (isWarning) {
+      this.dom.waterDepthVal.textContent = `▲ ${meters} m`;
+      this.dom.waterDepthSub.textContent = `YÜKSELİYOR · ${Math.ceil(this.flood.getSurgeTimeRemaining())}s`;
+    } else {
+      this.dom.waterDepthVal.textContent = `${meters} m`;
+      this.dom.waterDepthSub.textContent = 'SU SEVİYESİ';
+    }
+  }
+
   #loop = (now) => {
     const rawDtMs = Math.max(0, now - this.lastFrameTime);
     const dtMs = Math.min(50, rawDtMs);
@@ -834,6 +869,7 @@ class ElementaGame {
       dtMs / 1000,
       lockProgress
     );
+    this.#updateWaterDepthHud();
     this.sceneManager.render();
 
     requestAnimationFrame(this.#loop);
