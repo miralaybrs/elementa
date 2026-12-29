@@ -148,17 +148,20 @@ export class Grid {
   clearFullRows() {
     const clearedRows = this.findFullRows();
     if (clearedRows.length === 0) {
-      return { clearedRows: [], count: 0, clearedWeight: 0, clearedCells: [] };
+      return { clearedRows: [], count: 0, clearedWeight: 0, clearedEnergy: 0, clearedCells: [] };
     }
 
     let clearedWeight = 0;
+    let clearedEnergy = 0;
     const clearedCells = [];
 
     for (const y of clearedRows) {
       for (let x = 0; x < this.cols; x++) {
         const cell = this.cells[y][x];
         if (cell) {
-          clearedWeight += METAL_META[cell.metal]?.weight ?? 1.0;
+          const meta = METAL_META[cell.metal];
+          clearedWeight += meta?.weight ?? 1.0;
+          clearedEnergy += meta?.energyMult ?? 1.0;
           clearedCells.push({ x, y, metal: cell.metal, id: cell.id });
         }
       }
@@ -175,6 +178,7 @@ export class Grid {
       clearedRows,
       count: clearedRows.length,
       clearedWeight: Math.round(clearedWeight * 10) / 10,
+      clearedEnergy: Math.round(clearedEnergy * 10) / 10,
       clearedCells,
     };
   }

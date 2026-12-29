@@ -5,30 +5,24 @@ import {
   LOCK_DELAY_MS,
   MAX_LOCK_RESETS,
   METAL_META,
+  PUMP_MAX_CHARGE,
   SOFT_DROP_SCORE,
   getLevelConfig,
 } from './game/constants.js';
 import { Grid } from './game/Grid.js';
-import { HydraulicsEngine } from './game/Hydraulics.js';
+import { FloodEngine } from './game/Hydraulics.js';
 import { InputManager } from './game/InputManager.js';
 import { PieceBag } from './game/Piece.js';
 import { SceneManager } from './game/SceneManager.js';
 import { SoundManager } from './game/SoundManager.js';
 
-const BEST_SCORE_STORAGE_KEY = 'elementa_hydraulic_best_v1';
-
-function formatTimer(seconds) {
-  const s = Math.max(0, Math.ceil(seconds));
-  const mins = Math.floor(s / 60);
-  const rem = s % 60;
-  return `${mins}:${rem < 10 ? '0' : ''}${rem}`;
-}
+const BEST_SCORE_STORAGE_KEY = 'elementa_flood_best_v1';
 
 class ElementaGame {
   constructor() {
     this.grid = new Grid();
     this.bag = new PieceBag();
-    this.hydraulics = new HydraulicsEngine(1);
+    this.flood = new FloodEngine(1);
     this.sound = new SoundManager();
 
     this.state = GAME_STATES.MENU;
@@ -48,6 +42,7 @@ class ElementaGame {
     this.lockTimerMs = 0;
     this.lockResets = 0;
     this.bannerTimerMs = 0;
+    this.levelClearDelayMs = 0;
     this.activeHoldTimers = new Map();
 
     // Rolling FPS tracker
@@ -61,18 +56,19 @@ class ElementaGame {
       nextCanvas: document.getElementById('next-canvas'),
       nextMeta: document.getElementById('next-meta'),
       fpsCounter: document.getElementById('fps-counter'),
-      surgePill: document.getElementById('surge-pill'),
+      statusPill: document.getElementById('status-pill'),
       popupLayer: document.getElementById('popup-layer'),
       score: document.getElementById('hud-score'),
       best: document.getElementById('hud-best'),
       level: document.getElementById('hud-level'),
-      timer: document.getElementById('hud-timer'),
+      waterTop: document.getElementById('hud-water-top'),
       banner: document.getElementById('event-banner'),
-      gaugeBarVal: document.getElementById('gauge-bar-val'),
-      gaugePressureFill: document.getElementById('gauge-pressure-fill'),
-      gaugeWeightMarker: document.getElementById('gauge-weight-marker'),
-      gaugeDir: document.getElementById('gauge-dir'),
-      gaugeWeightVal: document.getElementById('gauge-weight-val'),
+      gaugeWaterVal: document.getElementById('gauge-water-val'),
+      gaugeSurgeFill: document.getElementById('gauge-surge-fill'),
+      gaugeTimer: document.getElementById('gauge-timer'),
+      btnPump: document.getElementById('btn-pump'),
+      pumpFillBg: document.getElementById('pump-fill-bg'),
+      pumpLabel: document.getElementById('pump-label'),
       overlayMenu: document.getElementById('overlay-menu'),
       overlayLevelClear: document.getElementById('overlay-levelclear'),
       overlayPause: document.getElementById('overlay-pause'),
@@ -81,7 +77,7 @@ class ElementaGame {
       clearStars: document.getElementById('clear-stars'),
       clearSub: document.getElementById('levelclear-sub'),
       clearBonus: document.getElementById('clear-bonus'),
-      clearNextBar: document.getElementById('clear-next-bar'),
+      clearNextWater: document.getElementById('clear-next-water'),
       finalScore: document.getElementById('final-score'),
       finalBest: document.getElementById('final-best'),
       finalLevel: document.getElementById('final-level'),
@@ -110,6 +106,7 @@ class ElementaGame {
       rotateCW: () => this.tryRotate(1),
       rotateCCW: () => this.tryRotate(-1),
       hardDrop: () => this.tryHardDrop(),
+      activatePump: () => this.tryActivatePump(),
       togglePause: () => {
         if (this.helpOpen) {
           this.closeHelp();
@@ -146,7 +143,7 @@ class ElementaGame {
 
     this.#updateOverlays();
     this.#updateHud();
-    this.#updateGauge();
+    this.#updateSidebar();
     this.#renderNextPreview();
 
     this.lastFrameTime = performance.now();
@@ -215,6 +212,7 @@ class ElementaGame {
     });
     this.dom.btnHelpClose.addEventListener('click', () => this.closeHelp());
 
+    this.#bindTouchAction(this.dom.btnPump, () => this.tryActivatePump(), false);
     this.#bindTouchAction(this.dom.touchLeft, () => this.tryMove(-1, 0), true, 62);
     this.#bindTouchAction(this.dom.touchRight, () => this.tryMove(1, 0), true, 62);
     this.#bindTouchAction(this.dom.touchRotate, () => this.tryRotate(1), false);
@@ -280,26 +278,30 @@ class ElementaGame {
   startNewGame() {
     this.score = 0;
     this.totalLines = 0;
-    this.#startLevel(1);
+    this.#startLevel(1, 0);
   }
 
   startNextLevel() {
-    this.#startLevel(this.level + 1);
+    // Carry over partial Pump charge between levels as a rewarding momentum bonus!
+    this.#startLevel(this.level + 1, Math.round(this.flood.pumpCharge * 0.5));
   }
 
-  #startLevel(levelNumber) {
+  #startLevel(levelNumber, carryPumpCharge = 0) {
     this.helpOpen = false;
     this.helpPausedGame = false;
     this.level = levelNumber;
 
     this.grid.reset();
-    this.hydraulics.configureLevel(this.level);
+    this.flood.configureLevel(this.level, carryPumpCharge);
     this.bag.reset(this.level);
     this.sceneManager.resetEffects();
     this.inputManager.resetHeldKeys();
     this.#clearAllHoldTimers();
 
     this.dropAccumulatorMs = 0;
+    this.lockTimerMs = 0;
+    this.lockResets = 0;
+    this.levelClearDelayMs = 0;
     this.#hideBanner();
 
     this.nextPiece = this.bag.next();
@@ -307,8 +309,8 @@ class ElementaGame {
     this.#spawnNextPiece();
     this.#updateOverlays();
     this.#updateHud();
-    this.#updateGauge();
-    this.#showBanner(`Seviye ${this.level} · ${this.hydraulics.startPressure} BAR`, true);
+    this.#updateSidebar();
+    this.#showBanner(`Seviye ${this.level} · ${this.flood.waterLayers} Kat Su`, true);
   }
 
   togglePause() {
@@ -340,7 +342,6 @@ class ElementaGame {
   #onTuckAction(wasGrounded) {
     const nowGrounded = this.#isPieceGrounded();
     if (!nowGrounded) {
-      // Piece slid off an edge over a gap — immediately resume falling
       this.lockTimerMs = 0;
       return;
     }
@@ -351,7 +352,7 @@ class ElementaGame {
   }
 
   tryMove(dx, dy) {
-    if (this.state !== GAME_STATES.PLAYING || !this.activePiece || this.hydraulics.finishing) {
+    if (this.state !== GAME_STATES.PLAYING || !this.activePiece || this.flood.completed) {
       return false;
     }
     const wasGrounded = this.#isPieceGrounded();
@@ -364,7 +365,7 @@ class ElementaGame {
   }
 
   tryRotate(direction = 1) {
-    if (this.state !== GAME_STATES.PLAYING || !this.activePiece || this.hydraulics.finishing) {
+    if (this.state !== GAME_STATES.PLAYING || !this.activePiece || this.flood.completed) {
       return false;
     }
     const wasGrounded = this.#isPieceGrounded();
@@ -377,7 +378,7 @@ class ElementaGame {
   }
 
   trySoftDrop() {
-    if (this.state !== GAME_STATES.PLAYING || !this.activePiece || this.hydraulics.finishing) {
+    if (this.state !== GAME_STATES.PLAYING || !this.activePiece || this.flood.completed) {
       return false;
     }
     if (this.activePiece.move(0, 1, this.grid)) {
@@ -387,13 +388,12 @@ class ElementaGame {
       this.#updateHud();
       return true;
     }
-    // Gently speed up lock when pressing Down while grounded, still leaving room for a last slide
     this.lockTimerMs += 110;
     return false;
   }
 
   tryHardDrop() {
-    if (this.state !== GAME_STATES.PLAYING || !this.activePiece || this.hydraulics.finishing) {
+    if (this.state !== GAME_STATES.PLAYING || !this.activePiece || this.flood.completed) {
       return;
     }
     const distance = this.activePiece.hardDrop(this.grid);
@@ -401,6 +401,34 @@ class ElementaGame {
       this.#addScore(distance * HARD_DROP_SCORE);
     }
     this.#lockActivePiece(true);
+  }
+
+  tryActivatePump() {
+    if (this.state !== GAME_STATES.PLAYING || this.flood.completed) {
+      return false;
+    }
+    const res = this.flood.activatePump();
+    if (!res.activated) {
+      return false;
+    }
+
+    this.sound.playPumpActivate();
+    this.sceneManager.triggerPumpEffect(this.flood.visualWaterRows);
+    this.#addScore(150 * this.level);
+
+    if (res.levelCleared) {
+      this.activePiece = null;
+      this.#showBanner('POMPA · SU KURUDU!', true);
+      this.#spawnPopup('SU KURUDU!', 'popup-seal');
+      this.levelClearDelayMs = 480;
+    } else {
+      this.#showBanner('⚡ POMPA: 6sn DONDURDU · -1 KAT!', true);
+      this.#spawnPopup('❄ DONDURDU -1 KAT!', 'popup-valve');
+    }
+
+    this.#updateHud();
+    this.#updateSidebar();
+    return true;
   }
 
   #addScore(points) {
@@ -427,63 +455,73 @@ class ElementaGame {
   #lockActivePiece(isHardDrop = false) {
     if (!this.activePiece) return;
 
-    const unitWeight = METAL_META[this.activePiece.metal]?.weight ?? 1.6;
-    const ceilingGridY = Math.floor(this.hydraulics.waterRows);
+    const meta = METAL_META[this.activePiece.metal];
+    const unitWeight = meta?.weight ?? 1.6;
+    const ceilingGridY = this.flood.waterLayers;
     const { lockedCells, overflow } = this.grid.lockPiece(this.activePiece, ceilingGridY);
     this.activePiece = null;
     this.dropAccumulatorMs = 0;
     this.lockTimerMs = 0;
     this.lockResets = 0;
 
-    this.sceneManager.triggerLockEffect(lockedCells, this.hydraulics.waterRows, isHardDrop);
+    this.sceneManager.triggerLockEffect(lockedCells, this.flood.visualWaterRows, isHardDrop);
     this.sound.playMetalDrop(unitWeight, isHardDrop);
 
-    // Check full rows first — a clutch line clear right near the ceiling saves the player!
+    // Every placed piece charges Pump slightly (Iron charges more!)
+    const pieceCharge = Math.round(3.5 * (meta?.energyMult ?? 1.0));
+    const readyFromDrop = this.flood.addPumpEnergy(pieceCharge);
+
     const clearResult = this.grid.clearFullRows();
     if (clearResult.count > 0) {
-      const valve = this.hydraulics.applyLineClear(clearResult.clearedWeight, clearResult.count);
-      const basePoints = LINE_CLEAR_SCORES[clearResult.count] ?? clearResult.count * 260;
-      const weightBonus = Math.round(clearResult.clearedWeight * 12);
-      const awarded = (basePoints + weightBonus) * this.level;
+      const drainRes = this.flood.applyLineClear(clearResult.count, clearResult.clearedEnergy);
+      const basePoints = LINE_CLEAR_SCORES[clearResult.count] ?? clearResult.count * 300;
+      const metalBonus = Math.round(clearResult.clearedEnergy * 10);
+      const awarded = (basePoints + metalBonus) * this.level;
 
       this.#addScore(awarded);
       this.totalLines += clearResult.count;
 
       this.sceneManager.triggerValveClearEffects(
         clearResult.clearedCells,
-        this.hydraulics.waterRows,
+        this.flood.visualWaterRows,
         clearResult.count
       );
       this.sound.playValveVent(clearResult.count);
 
-      if (valve.valveClosed) {
-        this.#showBanner('VANA KAPANDI · 0 BAR!', true);
-        this.#spawnPopup('0 BAR! SU EZİLİYOR!', 'popup-seal');
-        // Stop spawning pieces and let the platform slam all the way to the floor!
+      if (drainRes.levelCleared) {
+        this.#showBanner('SU KURUDU · BÖLÜM GEÇİLDİ!', true);
+        this.#spawnPopup('SU KURUDU!', 'popup-seal');
+        this.levelClearDelayMs = 480;
         this.#updateHud();
-        this.#updateGauge();
+        this.#updateSidebar();
         return;
       } else {
-        this.#showBanner(`Vana -${valve.reduction} BAR · +${awarded}`, true);
-        this.#spawnPopup(`VANA -${valve.reduction} BAR`, 'popup-valve');
+        this.#showBanner(`-${drainRes.drained} KAT TAHLİYE · +${awarded}`, true);
+        this.#spawnPopup(`-${drainRes.drained} KAT SU!`, 'popup-valve');
       }
+
+      if (drainRes.pumpBecameReady) {
+        this.#spawnPopup('⚡ POMPA HAZIR!', 'popup-seal');
+      }
+    } else if (readyFromDrop) {
+      this.#spawnPopup('⚡ POMPA HAZIR!', 'popup-seal');
     }
 
-    if (overflow || this.hydraulics.isCrushed(this.grid.getStackHeight())) {
+    if (overflow || this.flood.isCrushed(this.grid.getStackHeight())) {
       this.#triggerGameOver();
       return;
     }
 
     this.#spawnNextPiece();
     this.#updateHud();
-    this.#updateGauge();
+    this.#updateSidebar();
   }
 
   #spawnNextPiece() {
     const candidate = this.nextPiece ?? this.bag.next();
     this.nextPiece = this.bag.next();
 
-    candidate.y = candidate.getSpawnYForCeiling(this.hydraulics.waterRows);
+    candidate.y = candidate.getSpawnYForCeiling(this.flood.waterLayers);
 
     if (this.grid.collides(candidate.matrix, candidate.x, candidate.y)) {
       this.activePiece = null;
@@ -508,24 +546,23 @@ class ElementaGame {
     this.sceneManager.triggerFloorSealEffect();
     this.sound.playLevelClear();
 
-    const stars = this.hydraulics.getStars();
-    const speedBonus = this.hydraulics.overtime
-      ? 0
-      : Math.round(this.hydraulics.timeRemainingSec * 25 * this.level);
-    const levelBonus = 400 * this.level + speedBonus;
+    const stars = this.flood.getStars();
+    const cleanBonus = stars === 3 ? 350 * this.level : stars === 2 ? 150 * this.level : 0;
+    const levelBonus = 400 * this.level + cleanBonus;
     this.#addScore(levelBonus);
 
     const nextCfg = getLevelConfig(this.level + 1);
     this.dom.clearStars.textContent = '★'.repeat(stars) + '☆'.repeat(3 - stars);
-    this.dom.clearSub.textContent = this.hydraulics.overtime
-      ? `Seviye ${this.level} aşırı basınçta mühürlendi!`
-      : `Seviye ${this.level} hedef sürede mühürlendi!`;
+    this.dom.clearSub.textContent =
+      stars === 3
+        ? `Seviye ${this.level} hiç su yükselmeden kurutuldu!`
+        : `Seviye ${this.level} başarıyla tahliye edildi!`;
     this.dom.clearBonus.textContent = `+${levelBonus.toLocaleString('tr-TR')}`;
-    this.dom.clearNextBar.textContent = `${nextCfg.startPressure} BAR`;
+    this.dom.clearNextWater.textContent = `${nextCfg.startWaterLayers} KAT`;
 
     this.#updateOverlays();
     this.#updateHud();
-    this.#updateGauge();
+    this.#updateSidebar();
   }
 
   #triggerGameOver() {
@@ -581,60 +618,51 @@ class ElementaGame {
     this.dom.score.textContent = this.score.toLocaleString('tr-TR');
     this.dom.best.textContent = this.bestScore.toLocaleString('tr-TR');
     this.dom.level.textContent = String(this.level);
+    this.dom.waterTop.textContent = String(this.flood.waterLayers);
 
-    if (this.hydraulics.finishing || this.hydraulics.completed) {
-      this.dom.timer.textContent = '0 BAR';
-      this.dom.timer.classList.remove('is-overtime');
-    } else if (this.hydraulics.overtime) {
-      this.dom.timer.textContent = 'AŞIRI!';
-      this.dom.timer.classList.add('is-overtime');
+    const isFrozen = this.flood.isFrozen();
+    const isWarning = this.flood.isWarning();
+    const showPill = this.state === GAME_STATES.PLAYING && !this.flood.completed && (isFrozen || isWarning);
+
+    if (isFrozen) {
+      this.dom.statusPill.textContent = `❄ DONDU (${Math.ceil(this.flood.freezeRemainingSec)}s)`;
     } else {
-      this.dom.timer.textContent = formatTimer(this.hydraulics.timeRemainingSec);
-      this.dom.timer.classList.remove('is-overtime');
+      this.dom.statusPill.textContent = `SU GELİYOR! ${Math.ceil(this.flood.getSurgeTimeRemaining())}s`;
     }
-
-    const showSurge =
-      this.state === GAME_STATES.PLAYING &&
-      !this.hydraulics.finishing &&
-      (this.hydraulics.surgeActive || this.hydraulics.overtime);
-    this.dom.surgePill.textContent = this.hydraulics.surgeActive
-      ? `DALGA +${this.hydraulics.config.surgeBonusBar} BAR!`
-      : 'AŞIRI BASINÇ!';
-    this.dom.surgePill.classList.toggle('visible', showSurge);
+    this.dom.statusPill.classList.toggle('is-frozen', isFrozen);
+    this.dom.statusPill.classList.toggle('visible', showPill);
   }
 
-  #updateGauge() {
-    const totalWeight = this.grid.getTotalWeight();
-    const effPressure = this.hydraulics.getEffectivePressure();
-    const scaleMax = Math.max(this.hydraulics.startPressure * 1.2, effPressure, totalWeight, 10);
+  #updateSidebar() {
+    const layers = this.flood.waterLayers;
+    const isFrozen = this.flood.isFrozen();
+    const isWarning = this.flood.isWarning();
+    const pct = Math.round(this.flood.getSurgeProgress() * 100);
 
-    const pressurePct = Math.min(100, Math.max(0, (effPressure / scaleMax) * 100));
-    const weightPct = Math.min(100, Math.max(0, (totalWeight / scaleMax) * 100));
-    const dir = this.hydraulics.getBalanceDirection(totalWeight);
-    const urgent = this.hydraulics.surgeActive || this.hydraulics.overtime || dir > 0;
+    this.dom.gaugeWaterVal.textContent = String(layers);
+    this.dom.gaugeWaterVal.classList.toggle('is-zero', layers === 0);
+    this.dom.gaugeWaterVal.classList.toggle('is-urgent', layers > 0 && isWarning);
 
-    this.dom.gaugeBarVal.textContent = String(Math.ceil(effPressure));
-    this.dom.gaugeBarVal.classList.toggle('is-zero', effPressure <= 0);
-    this.dom.gaugeBarVal.classList.toggle('is-urgent', effPressure > 0 && urgent);
+    this.dom.gaugeSurgeFill.style.height = `${isFrozen ? 100 : pct}%`;
+    this.dom.gaugeSurgeFill.classList.toggle('is-warning', isWarning);
+    this.dom.gaugeSurgeFill.classList.toggle('is-frozen', isFrozen);
 
-    this.dom.gaugePressureFill.style.height = `${pressurePct}%`;
-    this.dom.gaugePressureFill.classList.toggle('is-urgent', effPressure > 0 && urgent);
-    this.dom.gaugePressureFill.classList.toggle('is-safe', effPressure <= 0 || dir < 0);
-
-    this.dom.gaugeWeightMarker.style.bottom = `${weightPct}%`;
-    this.dom.gaugeWeightVal.textContent = `${totalWeight.toFixed(totalWeight % 1 === 0 ? 0 : 1)}t`;
-
-    this.dom.gaugeDir.classList.remove('dir-up', 'dir-even', 'dir-down');
-    if (effPressure <= 0 || dir < 0) {
-      this.dom.gaugeDir.textContent = '▼';
-      this.dom.gaugeDir.classList.add('dir-down');
-    } else if (dir > 0) {
-      this.dom.gaugeDir.textContent = '▲';
-      this.dom.gaugeDir.classList.add('dir-up');
+    this.dom.gaugeTimer.classList.toggle('is-warning', isWarning);
+    this.dom.gaugeTimer.classList.toggle('is-frozen', isFrozen);
+    if (layers === 0) {
+      this.dom.gaugeTimer.textContent = '0s';
+    } else if (isFrozen) {
+      this.dom.gaugeTimer.textContent = `❄${Math.ceil(this.flood.freezeRemainingSec)}s`;
     } else {
-      this.dom.gaugeDir.textContent = '═';
-      this.dom.gaugeDir.classList.add('dir-even');
+      this.dom.gaugeTimer.textContent = `${Math.ceil(this.flood.getSurgeTimeRemaining())}s`;
     }
+
+    const pumpPct = Math.round((this.flood.pumpCharge / PUMP_MAX_CHARGE) * 100);
+    const ready = this.flood.isPumpReady() && this.state === GAME_STATES.PLAYING;
+    this.dom.pumpFillBg.style.height = `${pumpPct}%`;
+    this.dom.btnPump.disabled = !ready;
+    this.dom.btnPump.classList.toggle('is-ready', ready);
+    this.dom.pumpLabel.textContent = ready ? 'BAS!' : `${pumpPct}%`;
   }
 
   #updateFps(rawDtMs) {
@@ -665,7 +693,7 @@ class ElementaGame {
     }
 
     const meta = METAL_META[this.nextPiece.metal];
-    this.dom.nextMeta.textContent = `${meta.shortLabel} ${meta.weight}t`;
+    this.dom.nextMeta.textContent = meta.shortLabel;
 
     const cells = this.nextPiece.getCells(0, 0);
     let minX = Infinity;
@@ -715,52 +743,67 @@ class ElementaGame {
     }
 
     if (this.state === GAME_STATES.PLAYING) {
-      const totalWeight = this.grid.getTotalWeight();
-      const events = this.hydraulics.update(dtSec, totalWeight);
+      const events = this.flood.update(dtSec);
 
-      if (events.overtimeStarted) {
-        this.sound.playAlarm();
-        this.#spawnPopup('AŞIRI BASINÇ!', 'popup-alert');
-      }
-      if (events.surgeStarted) {
-        this.sound.playAlarm();
-        this.#spawnPopup(`DALGA +${this.hydraulics.config.surgeBonusBar} BAR!`, 'popup-alert');
-      }
-      if (events.levelCompleted) {
-        this.#triggerLevelClear();
+      // Brief celebratory pause while the final water layer drains cleanly to 0 before showing Level Clear
+      if (this.flood.completed) {
+        this.levelClearDelayMs -= dtMs;
+        if (this.levelClearDelayMs <= 0 && this.flood.visualWaterRows <= 0.08) {
+          this.#triggerLevelClear();
+          return;
+        }
+        this.#updateHud();
+        this.#updateSidebar();
         return;
       }
 
-      if (!this.hydraulics.finishing) {
-        // Check ceiling crush as rising water lifts the stacked metal
-        if (this.hydraulics.isCrushed(this.grid.getStackHeight())) {
+      if (events.warningTick) {
+        this.sound.playWarningTick();
+      }
+
+      if (events.waterRose) {
+        this.sound.playWaterRise();
+        this.sceneManager.triggerWaterRiseEffect(this.flood.waterLayers);
+        this.#spawnPopup('+1 KAT SU YÜKSELDİ!', 'popup-alert');
+
+        // Keep active piece cleanly inside playable area if pushed near ceiling
+        if (this.activePiece) {
+          const minY = this.activePiece.getSpawnYForCeiling(this.flood.waterLayers);
+          if (this.activePiece.y < minY) {
+            if (!this.grid.collides(this.activePiece.matrix, this.activePiece.x, minY)) {
+              this.activePiece.y = minY;
+            }
+          }
+        }
+
+        if (this.flood.isCrushed(this.grid.getStackHeight())) {
           this.#triggerGameOver();
           return;
         }
+      }
 
-        this.inputManager.update(dtMs);
+      this.inputManager.update(dtMs);
 
-        if (this.activePiece) {
-          if (this.#isPieceGrounded()) {
-            this.dropAccumulatorMs = 0;
-            this.lockTimerMs += dtMs;
-            if (this.lockTimerMs >= LOCK_DELAY_MS) {
-              this.#lockActivePiece(false);
-            }
-          } else {
-            this.lockTimerMs = 0;
-            const dropInterval = this.hydraulics.config.dropIntervalMs;
-            this.dropAccumulatorMs += dtMs;
-            if (this.dropAccumulatorMs >= dropInterval) {
-              this.dropAccumulatorMs -= dropInterval;
-              this.activePiece.move(0, 1, this.grid);
-            }
+      if (this.activePiece) {
+        if (this.#isPieceGrounded()) {
+          this.dropAccumulatorMs = 0;
+          this.lockTimerMs += dtMs;
+          if (this.lockTimerMs >= LOCK_DELAY_MS) {
+            this.#lockActivePiece(false);
+          }
+        } else {
+          this.lockTimerMs = 0;
+          const dropInterval = this.flood.config.dropIntervalMs;
+          this.dropAccumulatorMs += dtMs;
+          if (this.dropAccumulatorMs >= dropInterval) {
+            this.dropAccumulatorMs -= dropInterval;
+            this.activePiece.move(0, 1, this.grid);
           }
         }
       }
 
       this.#updateHud();
-      this.#updateGauge();
+      this.#updateSidebar();
     }
   }
 
@@ -773,7 +816,7 @@ class ElementaGame {
     this.#update(dtMs);
 
     const ghostCells =
-      this.state === GAME_STATES.PLAYING && this.activePiece && !this.hydraulics.finishing
+      this.state === GAME_STATES.PLAYING && this.activePiece && !this.flood.completed
         ? this.activePiece.getGhostCells(this.grid)
         : [];
 
@@ -786,7 +829,7 @@ class ElementaGame {
       this.grid,
       this.activePiece,
       ghostCells,
-      this.hydraulics,
+      this.flood,
       now / 1000,
       dtMs / 1000,
       lockProgress

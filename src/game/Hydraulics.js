@@ -1,199 +1,191 @@
-import { GRID_ROWS, computeValveReduction, getLevelConfig } from './constants.js';
+import {
+  GRID_ROWS,
+  LINE_DRAIN_LAYERS,
+  PUMP_DRAIN_LAYERS,
+  PUMP_FREEZE_SEC,
+  PUMP_MAX_CHARGE,
+  getLevelConfig,
+} from './constants.js';
 
-export class HydraulicsEngine {
+export class FloodEngine {
   constructor(level = 1) {
     this.configureLevel(level);
   }
 
-  configureLevel(level) {
+  configureLevel(level, carryPumpCharge = 0) {
     this.config = getLevelConfig(level);
     this.level = this.config.level;
-    this.startPressure = this.config.startPressure;
-    this.pressure = this.config.startPressure;
-    this.waterRows = this.config.startWaterRows;
-    this.waterVelocity = 0;
 
-    this.timeRemainingSec = this.config.parTimeSec;
+    // Discrete integer water layers at the bottom of the chamber (0 = completely drained / WIN!)
+    this.waterLayers = this.config.startWaterLayers;
+    // Smoothly interpolated visual water height for crisp 180ms step transitions
+    this.visualWaterRows = this.waterLayers;
+
+    this.surgeIntervalSec = this.config.surgeIntervalSec;
+    this.surgeElapsedSec = 0;
+
+    this.freezeRemainingSec = 0;
+    this.pumpCharge = Math.min(PUMP_MAX_CHARGE, Math.max(0, carryPumpCharge));
+
     this.elapsedSec = 0;
-    this.overtime = false;
-
-    this.surgeTimerSec = this.config.surgeIntervalSec;
-    this.surgeActive = false;
-    this.surgeRemainingSec = 0;
-
-    this.finishing = false;
+    this.risesCount = 0;
     this.completed = false;
-    this.lastWeight = 0;
   }
 
-  getEffectivePressure() {
-    if (this.finishing || this.pressure <= 0) {
-      return 0;
-    }
-    return this.pressure + (this.surgeActive ? this.config.surgeBonusBar : 0);
+  getSurgeProgress() {
+    if (this.waterLayers <= 0 || this.completed) return 0;
+    return Math.min(1, Math.max(0, this.surgeElapsedSec / Math.max(0.1, this.surgeIntervalSec)));
   }
 
-  getNetForce(totalWeight = this.lastWeight) {
-    if (this.finishing || this.pressure <= 0) {
-      return -Math.max(20, totalWeight);
-    }
-    return this.getEffectivePressure() - totalWeight;
+  getSurgeTimeRemaining() {
+    if (this.waterLayers <= 0 || this.completed) return 0;
+    return Math.max(0, this.surgeIntervalSec - this.surgeElapsedSec);
+  }
+
+  isFrozen() {
+    return this.freezeRemainingSec > 0;
+  }
+
+  isWarning() {
+    return !this.isFrozen() && !this.completed && this.getSurgeTimeRemaining() <= 3.2;
+  }
+
+  isPumpReady() {
+    return this.pumpCharge >= PUMP_MAX_CHARGE && !this.completed && this.waterLayers > 0;
+  }
+
+  addPumpEnergy(amount) {
+    if (amount <= 0 || this.completed) return false;
+    const wasReady = this.pumpCharge >= PUMP_MAX_CHARGE;
+    this.pumpCharge = Math.min(PUMP_MAX_CHARGE, this.pumpCharge + amount);
+    return !wasReady && this.pumpCharge >= PUMP_MAX_CHARGE;
   }
 
   /**
-   * Returns -1 when pushing down (player winning), 0 when balanced, +1 when rising (danger).
+   * Clearing full rows STOPS/RESETS the rising surge timer and DRAINS discrete water layers.
    */
-  getBalanceDirection(totalWeight = this.lastWeight) {
-    if (this.finishing || this.pressure <= 0) return -1;
-    const net = this.getNetForce(totalWeight);
-    if (net > 2.5) return 1;
-    if (net < -2.5) return -1;
-    return 0;
-  }
-
-  getMinWaterCushion() {
-    if (this.finishing || this.pressure <= 0) {
-      return 0;
-    }
-    const ratio = Math.min(1, this.pressure / Math.max(1, this.startPressure));
-    return 1.1 + ratio * 1.1;
-  }
-
-  applyLineClear(clearedWeight, lineCount) {
-    if (lineCount <= 0) {
-      return { reduction: 0, newPressure: this.pressure, valveClosed: false };
+  applyLineClear(lineCount, clearedEnergySum = 0) {
+    if (lineCount <= 0 || this.completed) {
+      return { drained: 0, remainingWater: this.waterLayers, levelCleared: false, pumpBecameReady: false };
     }
 
-    const reduction = computeValveReduction(clearedWeight, lineCount);
-    this.pressure = Math.max(0, this.pressure - reduction);
+    const drain = LINE_DRAIN_LAYERS[lineCount] ?? lineCount;
+    const prevWater = this.waterLayers;
+    this.waterLayers = Math.max(0, this.waterLayers - drain);
+    const actualDrained = prevWater - this.waterLayers;
 
-    // Hydraulic downward slam impulse when valve vents
-    this.waterVelocity = Math.min(this.waterVelocity, -(1.7 + lineCount * 0.65));
+    // Reset the rising water surge countdown!
+    this.surgeElapsedSec = 0;
 
-    const valveClosed = this.pressure <= 0;
-    if (valveClosed) {
-      this.pressure = 0;
-      this.finishing = true;
-      this.surgeActive = false;
-      this.surgeRemainingSec = 0;
+    // Charge emergency Pump from cleared blocks (Heavy Iron charges much faster!)
+    const chargeGain = 14 * lineCount + clearedEnergySum * 1.6;
+    const pumpBecameReady = this.addPumpEnergy(chargeGain);
+
+    const levelCleared = this.waterLayers === 0;
+    if (levelCleared) {
+      this.completed = true;
+      this.freezeRemainingSec = 0;
     }
 
     return {
-      reduction,
-      newPressure: this.pressure,
-      valveClosed,
+      drained: actualDrained,
+      remainingWater: this.waterLayers,
+      levelCleared,
+      pumpBecameReady,
     };
   }
 
-  getRiseRampFactor() {
-    const duration = this.config.rampDurationSec || 10;
-    const t = Math.min(1, Math.max(0, this.elapsedSec / duration));
-    // Smoothstep ramp from 22% opening thrust up to 100% full hydraulic pressure
-    const smooth = t * t * (3 - 2 * t);
-    return 0.22 + 0.78 * smooth;
+  /**
+   * Player activates the Emergency Drain Pump (100% charged by score/blocks):
+   * Freezes the flood surge for 6s, resets the surge bar, and drains 1 water layer immediately!
+   */
+  activatePump() {
+    if (!this.isPumpReady()) {
+      return { activated: false, drained: 0, levelCleared: false };
+    }
+
+    this.pumpCharge = 0;
+    this.surgeElapsedSec = 0;
+    this.freezeRemainingSec = PUMP_FREEZE_SEC;
+
+    const prevWater = this.waterLayers;
+    this.waterLayers = Math.max(0, this.waterLayers - PUMP_DRAIN_LAYERS);
+    const drained = prevWater - this.waterLayers;
+    const levelCleared = this.waterLayers === 0;
+
+    if (levelCleared) {
+      this.completed = true;
+      this.freezeRemainingSec = 0;
+    }
+
+    return {
+      activated: true,
+      drained,
+      remainingWater: this.waterLayers,
+      levelCleared,
+    };
   }
 
-  update(dtSec, totalWeight) {
-    this.lastWeight = totalWeight;
+  update(dtSec) {
     this.elapsedSec += dtSec;
 
+    // Smooth visual interpolation toward discrete integer waterLayers (board stays rock-solid between steps!)
+    const diff = this.waterLayers - this.visualWaterRows;
+    if (Math.abs(diff) < 0.008) {
+      this.visualWaterRows = this.waterLayers;
+    } else {
+      const rate = diff < 0 ? 14 : 11;
+      this.visualWaterRows += diff * (1 - Math.exp(-rate * dtSec));
+    }
+
     const events = {
-      overtimeStarted: false,
-      surgeStarted: false,
-      surgeEnded: false,
-      levelCompleted: false,
+      waterRose: false,
+      warningTick: false,
+      freezeEnded: false,
     };
 
-    // Final crush sequence once pressure valve reaches 0 BAR
-    if (this.finishing) {
-      this.waterVelocity = -5.8;
-      this.waterRows = Math.max(0, this.waterRows + this.waterVelocity * dtSec);
-      if (this.waterRows <= 0.005) {
-        this.waterRows = 0;
-        this.waterVelocity = 0;
-        if (!this.completed) {
-          this.completed = true;
-          events.levelCompleted = true;
-        }
+    if (this.completed) {
+      return events;
+    }
+
+    if (this.freezeRemainingSec > 0) {
+      this.freezeRemainingSec = Math.max(0, this.freezeRemainingSec - dtSec);
+      if (this.freezeRemainingSec === 0) {
+        events.freezeEnded = true;
       }
       return events;
     }
 
-    // Target countdown timer -> Overtime alarm if expired
-    if (this.timeRemainingSec > 0) {
-      this.timeRemainingSec = Math.max(0, this.timeRemainingSec - dtSec);
-      if (this.timeRemainingSec === 0 && !this.overtime) {
-        this.overtime = true;
-        events.overtimeStarted = true;
-      }
+    const prevRem = Math.ceil(this.getSurgeTimeRemaining());
+    this.surgeElapsedSec += dtSec;
+    const nextRem = Math.ceil(this.getSurgeTimeRemaining());
+
+    if (nextRem > 0 && nextRem <= 3 && nextRem < prevRem) {
+      events.warningTick = true;
     }
 
-    // Pressure creep (gentle on Lv 2+, boosted during Overtime)
-    const creepRate = this.config.creepPerSec + (this.overtime ? 1.15 : 0);
-    if (creepRate > 0) {
-      const cap = this.startPressure * 1.45;
-      this.pressure = Math.min(cap, this.pressure + creepRate * dtSec);
-    }
-
-    // Level 3+ Periodic Pressure Surge waves
-    if (this.config.surgeEnabled) {
-      if (this.surgeActive) {
-        this.surgeRemainingSec -= dtSec;
-        if (this.surgeRemainingSec <= 0) {
-          this.surgeActive = false;
-          this.surgeRemainingSec = 0;
-          this.surgeTimerSec = this.config.surgeIntervalSec;
-          events.surgeEnded = true;
-        }
-      } else {
-        this.surgeTimerSec -= dtSec;
-        if (this.surgeTimerSec <= 0) {
-          this.surgeActive = true;
-          this.surgeRemainingSec = this.config.surgeDurationSec;
-          events.surgeStarted = true;
-        }
-      }
-    }
-
-    // Compute smooth platform velocity from Pressure vs Metal Weight
-    const netForce = this.getNetForce(totalWeight);
-    let targetVel = 0;
-    if (netForce > 0) {
-      // Water pushes platform UP — spools up gradually at level start to avoid instant opening panic
-      const ramp = this.getRiseRampFactor();
-      targetVel = Math.min(1.2, (netForce / 50) * 0.42 * this.config.riseScale * ramp);
-    } else if (netForce < 0) {
-      // Metal weight pushes platform DOWN
-      targetVel = Math.max(-1.65, (netForce / 50) * 0.7);
-    }
-
-    const blend = 1 - Math.exp(-5.0 * dtSec);
-    this.waterVelocity += (targetVel - this.waterVelocity) * blend;
-
-    const minCushion = this.getMinWaterCushion();
-    const maxWater = GRID_ROWS - 1;
-    this.waterRows = Math.min(maxWater, Math.max(minCushion, this.waterRows + this.waterVelocity * dtSec));
-
-    if (this.waterRows <= minCushion + 0.001 && this.waterVelocity < 0) {
-      this.waterVelocity = 0;
+    if (this.surgeElapsedSec >= this.surgeIntervalSec) {
+      this.surgeElapsedSec -= this.surgeIntervalSec;
+      this.waterLayers = Math.min(GRID_ROWS - 1, this.waterLayers + 1);
+      this.risesCount += 1;
+      events.waterRose = true;
     }
 
     return events;
   }
 
   getClearanceRows(stackHeight) {
-    return GRID_ROWS - (this.waterRows + stackHeight);
+    return GRID_ROWS - (this.waterLayers + stackHeight);
   }
 
   isCrushed(stackHeight) {
-    if (this.finishing) return false;
-    return this.waterRows + stackHeight >= GRID_ROWS;
+    if (this.completed) return false;
+    return this.waterLayers + stackHeight >= GRID_ROWS;
   }
 
   getStars() {
-    if (this.overtime) return 1;
-    const ratio = this.timeRemainingSec / Math.max(1, this.config.parTimeSec);
-    if (ratio >= 0.35) return 3;
-    return 2;
+    if (this.risesCount === 0) return 3;
+    if (this.risesCount <= 2) return 2;
+    return 1;
   }
 }

@@ -91,6 +91,11 @@ export class InputManager {
       case 'Space':
         this.#emit('hardDrop');
         break;
+      case 'KeyE':
+      case 'ShiftLeft':
+      case 'ShiftRight':
+        this.#emit('activatePump');
+        break;
       case 'KeyP':
       case 'Escape':
         this.#emit('togglePause');

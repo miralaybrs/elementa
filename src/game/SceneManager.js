@@ -374,6 +374,18 @@ export class SceneManager {
     this.addScreenShake(Math.min(0.38, 0.16 + lineCount * 0.07));
   }
 
+  triggerWaterRiseEffect(waterRows) {
+    const platformWorldY = -GRID_ROWS / 2 + waterRows;
+    this.particles.emitValveVent(platformWorldY, 0.95);
+    this.addScreenShake(0.24);
+  }
+
+  triggerPumpEffect(waterRows) {
+    const platformWorldY = -GRID_ROWS / 2 + waterRows;
+    this.particles.emitValveVent(platformWorldY, 1.8);
+    this.addScreenShake(0.22);
+  }
+
   triggerFloorSealEffect() {
     this.particles.emitFloorSealBurst();
     this.addScreenShake(0.36);
@@ -435,18 +447,19 @@ export class SceneManager {
     }
   }
 
-  sync(grid, activePiece, ghostCells, hydraulics, elapsedSec = 0, dtSec = 0.016, lockProgress = 0) {
+  sync(grid, activePiece, ghostCells, flood, elapsedSec = 0, dtSec = 0.016, lockProgress = 0) {
     this.particles.update(dtSec);
     this.#updateExitFx(dtSec);
 
-    const waterRows = hydraulics ? hydraulics.waterRows : 0;
+    const waterRows = flood ? flood.visualWaterRows : 0;
     this.currentWaterRows = waterRows;
 
     const stackHeight = grid.getStackHeight();
-    const clearance = hydraulics ? hydraulics.getClearanceRows(stackHeight) : GRID_ROWS;
-    const balanceDir = hydraulics ? hydraulics.getBalanceDirection() : 0;
-    const urgentWater = Boolean(hydraulics && (hydraulics.surgeActive || hydraulics.overtime));
-    const finishing = Boolean(hydraulics && hydraulics.finishing);
+    const clearance = flood ? flood.getClearanceRows(stackHeight) : GRID_ROWS;
+    const isWarning = Boolean(flood && flood.isWarning());
+    const isFrozen = Boolean(flood && flood.isFrozen());
+    const isDrained = Boolean(flood && flood.completed);
+    const surgeProgress = flood ? flood.getSurgeProgress() : 0;
 
     // 0. Camera screen shake
     if (this.shakeIntensity > 0.002) {
@@ -460,7 +473,7 @@ export class SceneManager {
     }
 
     // 1. Update Ceiling Danger Rail pulse when stack nears ceiling
-    if (!finishing && clearance <= 3.0) {
+    if (!isDrained && clearance <= 3) {
       const pulse = 0.5 + 0.5 * Math.sin(elapsedSec * 14);
       this.topRailMat.color.setHex(0xd93838);
       this.topRailMat.emissive.setHex(0xff3b3b);
@@ -471,7 +484,7 @@ export class SceneManager {
       this.topRailMat.emissiveIntensity = 0;
     }
 
-    // 2. Update Pressurized Water Column (strictly BELOW the metal slab bottom!) + Moving Platform
+    // 2. Update Pressurized Water Column (strictly BELOW the metal slab bottom!) + Fixed-Step Barrier
     const floorY = -GRID_ROWS / 2;
     const platformTopY = floorY + waterRows;
     const pistonHeight = 0.44;
@@ -483,16 +496,15 @@ export class SceneManager {
       this.waterMesh.scale.set(1, waterColHeight, 1);
       this.waterMesh.position.set(0, floorY + waterColHeight / 2, -0.06);
 
-      // Frothy crest neatly tucked strictly underneath the metal bar
       const showCrest = waterColHeight > 0.16;
       this.waterCrestMesh.visible = showCrest;
       if (showCrest) {
-        const waveOffset = Math.sin(elapsedSec * (urgentWater ? 12 : 5.5)) * 0.018;
+        const waveOffset = isFrozen ? 0 : Math.sin(elapsedSec * (isWarning ? 14 : 5.5)) * 0.018;
         this.waterCrestMesh.position.set(0, pistonBottomY - 0.08 + waveOffset, -0.04);
       }
 
-      // Rising pressurized swell bands inside the water column
-      const bandSpeed = urgentWater ? 1.45 : 0.72;
+      // Rising pressurized swell bands inside the water column (paused when frozen!)
+      const bandSpeed = isFrozen ? 0.08 : isWarning ? 1.55 : 0.68 + surgeProgress * 0.45;
       for (let i = 0; i < this.waterBands.length; i++) {
         const band = this.waterBands[i];
         if (waterColHeight > 0.65) {
@@ -505,65 +517,72 @@ export class SceneManager {
         }
       }
 
-      if (urgentWater) {
-        const pulse = 0.5 + 0.5 * Math.sin(elapsedSec * 12);
-        this.waterMat.color.setHex(0x28b6ff);
-        this.waterMat.emissive.setHex(0x1f7ec2);
+      if (isFrozen) {
+        this.waterMat.color.setHex(0x69e2ff);
+        this.waterMat.emissive.setHex(0x2896c7);
+        this.waterMat.emissiveIntensity = 0.55;
+        this.waterCrestMat.color.setHex(0xe0fbff);
+      } else if (isWarning) {
+        const pulse = 0.5 + 0.5 * Math.sin(elapsedSec * 14);
+        this.waterMat.color.setHex(0x22a8ff);
+        this.waterMat.emissive.setHex(0x2277c7);
         this.waterMat.emissiveIntensity = 0.55 + pulse * 0.45;
+        this.waterCrestMat.color.setHex(0xb8f0ff);
       } else {
         this.waterMat.color.setHex(0x158ce0);
         this.waterMat.emissive.setHex(0x0c4c85);
         this.waterMat.emissiveIntensity = 0.42 + 0.1 * Math.sin(elapsedSec * 3.5);
+        this.waterCrestMat.color.setHex(0x9be9ff);
       }
 
-      // Rich pressurized water bubbling & turbulent under-bar foam
-      this.bubbleTimer += dtSec;
-      const pressureRatio = hydraulics ? Math.min(1.5, hydraulics.getEffectivePressure() / 50) : 1;
-      const bubbleInterval = Math.max(0.02, (urgentWater ? 0.024 : 0.042) / Math.max(0.6, pressureRatio));
-      if (this.bubbleTimer >= bubbleInterval) {
-        this.bubbleTimer = 0;
-        const burst = urgentWater ? 3 : 2;
-        for (let b = 0; b < burst; b++) {
-          const bx = (Math.random() - 0.5) * (GRID_COLS - 0.7);
-          const by = floorY + Math.random() * Math.max(0.15, waterColHeight - 0.25);
-          this.particles.emitWaterBubble(bx, by, pistonBottomY - 0.06, urgentWater);
+      // Rich pressurized bubbling & foam (slows to crisp shimmer when frozen!)
+      if (!isFrozen) {
+        this.bubbleTimer += dtSec;
+        const bubbleInterval = isWarning ? 0.022 : Math.max(0.032, 0.055 - surgeProgress * 0.02);
+        if (this.bubbleTimer >= bubbleInterval) {
+          this.bubbleTimer = 0;
+          const burst = isWarning ? 3 : 2;
+          for (let b = 0; b < burst; b++) {
+            const bx = (Math.random() - 0.5) * (GRID_COLS - 0.7);
+            const by = floorY + Math.random() * Math.max(0.15, waterColHeight - 0.25);
+            this.particles.emitWaterBubble(bx, by, pistonBottomY - 0.06, isWarning);
+          }
+        }
+
+        this.foamTimer += dtSec;
+        const foamInterval = isWarning ? 0.045 : 0.09;
+        if (this.foamTimer >= foamInterval && waterColHeight > 0.28) {
+          this.foamTimer = 0;
+          const fx = (Math.random() - 0.5) * (GRID_COLS - 0.9);
+          this.particles.emitWaterFoam(fx, pistonBottomY, isWarning);
         }
       }
-
-      this.foamTimer += dtSec;
-      const foamInterval = urgentWater ? 0.05 : 0.095;
-      if (this.foamTimer >= foamInterval && waterColHeight > 0.28) {
-        this.foamTimer = 0;
-        const fx = (Math.random() - 0.5) * (GRID_COLS - 0.9);
-        this.particles.emitWaterFoam(fx, pistonBottomY, urgentWater);
-      }
     } else {
-      // Water completely crushed & gone!
       this.waterMesh.visible = false;
       this.waterCrestMesh.visible = false;
       for (const band of this.waterBands) band.visible = false;
     }
 
-    // Platform slab sits flush beneath y = 19
-    const pistonTremor =
-      !finishing && waterRows > 0.05 && urgentWater
-        ? Math.sin(elapsedSec * 45) * 0.03
+    // Metal floor barrier sits rock-solid at exact step height (slight warning tremor in final 3s)
+    const tremor =
+      !isDrained && !isFrozen && isWarning && waterRows > 0.05
+        ? Math.sin(elapsedSec * 48) * 0.03
         : 0;
-    this.pistonGroup.position.set(pistonTremor, platformTopY - pistonHeight / 2, 0.02);
+    this.pistonGroup.position.set(tremor, platformTopY - pistonHeight / 2, 0.02);
 
-    // Status LED strip color on the piston slab
-    if (finishing) {
-      this.pistonStripMat.color.setHex(0x52f2a8);
-      this.pistonStripMat.emissive.setHex(0x52f2a8);
-    } else if (balanceDir > 0) {
-      this.pistonStripMat.color.setHex(0xff5252);
-      this.pistonStripMat.emissive.setHex(0xff4242);
-    } else if (balanceDir < 0) {
+    // Barrier LED strip state
+    if (isDrained) {
       this.pistonStripMat.color.setHex(0x4be39a);
-      this.pistonStripMat.emissive.setHex(0x2fd687);
+      this.pistonStripMat.emissive.setHex(0x4be39a);
+    } else if (isFrozen) {
+      this.pistonStripMat.color.setHex(0x7eeeff);
+      this.pistonStripMat.emissive.setHex(0x52dcff);
+    } else if (isWarning) {
+      this.pistonStripMat.color.setHex(0xff5252);
+      this.pistonStripMat.emissive.setHex(0xff3838);
     } else {
-      this.pistonStripMat.color.setHex(0xf6b93b);
-      this.pistonStripMat.emissive.setHex(0xf6b93b);
+      this.pistonStripMat.color.setHex(0x3ab6ff);
+      this.pistonStripMat.emissive.setHex(0x2194e6);
     }
 
     // 3. Render locked metal blocks riding smoothly on the platform
