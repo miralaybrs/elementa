@@ -47,6 +47,7 @@
               <span id="next-meta" class="next-mini-label">—</span>
             </div>
 
+            <button id="btn-mute" class="icon-btn" type="button" aria-label="Sesi Aç/Kapat">🔊</button>
             <button id="btn-help" class="icon-btn" type="button" aria-label="Element Kuralları">?</button>
             <button id="btn-pause" class="icon-btn" type="button" aria-label="Duraklat" disabled>⏸</button>
           </div>
@@ -55,12 +56,15 @@
         <div id="stage-wrapper" class="stage-wrapper">
           <div id="canvas-container" class="canvas-container"></div>
 
+          <div id="fps-counter" class="fps-badge" aria-label="FPS">-- FPS</div>
+
           <div id="hud-phase-pill" class="phase-pill" aria-live="polite">
             <span id="hud-phase">Hazır</span>
             <span id="hud-chain" class="chain-tag">x1</span>
           </div>
 
           <div id="event-banner" class="event-banner" aria-live="polite"></div>
+          <div id="popup-layer" class="popup-layer" aria-hidden="true"></div>
 
           <div id="overlay-menu" class="overlay-card visible" role="dialog" aria-modal="true" aria-labelledby="menu-title">
             <h1 id="menu-title" class="overlay-title">ELEMENTA</h1>

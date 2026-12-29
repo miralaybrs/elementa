@@ -1,5 +1,6 @@
 import {
   ELEMENT_META,
+  ELEMENTS,
   GAME_STATES,
   HARD_DROP_SCORE,
   LINE_CLEAR_SCORES,
@@ -14,6 +15,7 @@ import { Grid } from './game/Grid.js';
 import { InputManager } from './game/InputManager.js';
 import { PieceBag } from './game/Piece.js';
 import { SceneManager } from './game/SceneManager.js';
+import { SoundManager } from './game/SoundManager.js';
 
 const BEST_SCORE_STORAGE_KEY = 'elementa_best_score_v1';
 
@@ -22,6 +24,7 @@ class ElementaGame {
     this.grid = new Grid();
     this.bag = new PieceBag();
     this.chainResolver = new ChainResolver();
+    this.sound = new SoundManager();
 
     this.state = GAME_STATES.MENU;
     this.prePauseState = null;
@@ -39,15 +42,22 @@ class ElementaGame {
 
     this.dropAccumulatorMs = 0;
     this.reactionTimerMs = 0;
-    this.highlightKeys = new Set();
+    this.highlightMap = new Map();
     this.bannerTimerMs = 0;
     this.activeHoldTimers = new Map();
+
+    // Rolling FPS tracker (updates DOM every ~400ms for negligible overhead)
+    this.fpsFrames = 0;
+    this.fpsAccumMs = 0;
+    this.currentFps = 0;
 
     this.dom = {
       stageWrapper: document.getElementById('stage-wrapper'),
       canvasContainer: document.getElementById('canvas-container'),
       nextCanvas: document.getElementById('next-canvas'),
       nextMeta: document.getElementById('next-meta'),
+      fpsCounter: document.getElementById('fps-counter'),
+      popupLayer: document.getElementById('popup-layer'),
       score: document.getElementById('hud-score'),
       best: document.getElementById('hud-best'),
       level: document.getElementById('hud-level'),
@@ -68,6 +78,7 @@ class ElementaGame {
       btnResume: document.getElementById('btn-resume'),
       btnPauseRestart: document.getElementById('btn-pause-restart'),
       btnRestart: document.getElementById('btn-restart'),
+      btnMute: document.getElementById('btn-mute'),
       btnPause: document.getElementById('btn-pause'),
       btnHelp: document.getElementById('btn-help'),
       btnHelpClose: document.getElementById('btn-help-close'),
@@ -110,6 +121,7 @@ class ElementaGame {
     });
 
     this.#bindButtons();
+    this.#updateMuteButton();
 
     window.addEventListener('resize', () => this.sceneManager.resize());
     if (typeof ResizeObserver !== 'undefined') {
@@ -168,6 +180,10 @@ class ElementaGame {
     this.dom.btnPauseRestart.addEventListener('click', () => this.startNewGame());
     this.dom.btnRestart.addEventListener('click', () => this.startNewGame());
     this.dom.btnPause.addEventListener('click', () => this.togglePause());
+    this.dom.btnMute.addEventListener('click', () => {
+      this.sound.toggleMute();
+      this.#updateMuteButton();
+    });
     this.dom.btnHelp.addEventListener('click', () => {
       if (this.helpOpen) {
         this.closeHelp();
@@ -182,6 +198,12 @@ class ElementaGame {
     this.#bindTouchAction(this.dom.touchRotate, () => this.tryRotate(1), false);
     this.#bindTouchAction(this.dom.touchDown, () => this.trySoftDrop(), true, 48);
     this.#bindTouchAction(this.dom.touchDrop, () => this.tryHardDrop(), false);
+  }
+
+  #updateMuteButton() {
+    const muted = this.sound.isMuted();
+    this.dom.btnMute.textContent = muted ? '🔇' : '🔊';
+    this.dom.btnMute.setAttribute('aria-label', muted ? 'Sesi Aç' : 'Sesi Kapat');
   }
 
   #loadBestScore() {
@@ -239,6 +261,7 @@ class ElementaGame {
     this.grid.reset();
     this.bag.reset();
     this.chainResolver.reset();
+    this.sceneManager.resetEffects();
     this.inputManager.resetHeldKeys();
     this.#clearAllHoldTimers();
 
@@ -248,7 +271,7 @@ class ElementaGame {
     this.maxChain = 1;
     this.dropAccumulatorMs = 0;
     this.reactionTimerMs = 0;
-    this.highlightKeys.clear();
+    this.highlightMap.clear();
     this.#hideBanner();
 
     this.nextPiece = this.bag.next();
@@ -283,14 +306,22 @@ class ElementaGame {
     if (this.state !== GAME_STATES.PLAYING || !this.activePiece) {
       return false;
     }
-    return this.activePiece.move(dx, dy, this.grid);
+    const moved = this.activePiece.move(dx, dy, this.grid);
+    if (moved && dx !== 0) {
+      this.sound.playMove();
+    }
+    return moved;
   }
 
   tryRotate(direction = 1) {
     if (this.state !== GAME_STATES.PLAYING || !this.activePiece) {
       return false;
     }
-    return this.activePiece.rotate(this.grid, direction);
+    const rotated = this.activePiece.rotate(this.grid, direction);
+    if (rotated) {
+      this.sound.playRotate();
+    }
+    return rotated;
   }
 
   trySoftDrop() {
@@ -303,7 +334,7 @@ class ElementaGame {
       this.#updateHud();
       return true;
     }
-    this.#lockActivePiece();
+    this.#lockActivePiece(false);
     return false;
   }
 
@@ -315,7 +346,7 @@ class ElementaGame {
     if (distance > 0) {
       this.#addScore(distance * HARD_DROP_SCORE);
     }
-    this.#lockActivePiece();
+    this.#lockActivePiece(true);
   }
 
   #addScore(points) {
@@ -329,15 +360,31 @@ class ElementaGame {
     }
   }
 
-  #lockActivePiece() {
+  #spawnPopup(text, variant = '') {
+    if (!this.dom.popupLayer) return;
+    const el = document.createElement('div');
+    el.className = `float-popup${variant ? ` ${variant}` : ''}`;
+    el.textContent = text;
+    this.dom.popupLayer.appendChild(el);
+    el.addEventListener('animationend', () => el.remove(), { once: true });
+    setTimeout(() => {
+      if (el.isConnected) el.remove();
+    }, 1050);
+  }
+
+  #lockActivePiece(isHardDrop = false) {
     if (!this.activePiece) {
       return;
     }
 
-    const { overflow } = this.grid.lockPiece(this.activePiece);
+    const { lockedCells, overflow } = this.grid.lockPiece(this.activePiece);
     this.activePiece = null;
     this.dropAccumulatorMs = 0;
     this.chainResolver.reset();
+
+    const hasStone = lockedCells.some((c) => c.element === ELEMENTS.STONE);
+    this.sceneManager.triggerLockEffect(lockedCells, isHardDrop);
+    this.sound.playDrop(isHardDrop || hasStone);
 
     if (overflow) {
       this.#triggerGameOver();
@@ -369,20 +416,21 @@ class ElementaGame {
   }
 
   #refreshHighlights() {
-    this.highlightKeys.clear();
+    this.highlightMap.clear();
     const pending = ElementsEngine.getPendingHighlights(this.grid);
     for (const item of pending) {
-      this.highlightKeys.add(`${item.x},${item.y}`);
+      this.highlightMap.set(`${item.x},${item.y}`, item.kind);
     }
   }
 
   #advanceReactionPhase() {
-    this.highlightKeys.clear();
+    this.highlightMap.clear();
 
     if (ElementsEngine.hasPendingStep(this.grid)) {
       const result = ElementsEngine.runStep(this.grid);
       if (result.happened) {
         this.chainResolver.recordReactionStep(result);
+        this.sceneManager.triggerReactionEffects(result);
 
         const removedCount = result.burned.length + result.vaporized.length;
         if (removedCount > 0) {
@@ -391,11 +439,23 @@ class ElementaGame {
         }
 
         if (result.vaporized.length > 0 && result.burned.length > 0) {
-          this.#showBanner('Buhar & Alev Reaksiyonu!', false);
+          this.sound.playBurn();
+          this.sound.playSteam();
+          this.#showBanner('Buhar & Alev!', false);
+          this.#spawnPopup('BUHAR & ALEV!', 'popup-burn');
         } else if (result.vaporized.length > 0) {
-          this.#showBanner('Su Ateşi Söndürdü!', false);
+          this.sound.playSteam();
+          this.#showBanner('Buharlaştı!', false);
+          this.#spawnPopup('BUHARLAŞTI!', 'popup-steam');
         } else if (result.burned.length > 0) {
+          this.sound.playBurn();
           this.#showBanner('Ahşap Yandı!', false);
+          this.#spawnPopup('YANDI!', 'popup-burn');
+        } else if (result.moved.length > 0) {
+          const stoneMoved = result.moved.some((m) => m.element === ELEMENTS.STONE);
+          const waterMoved = result.moved.some((m) => m.element === ELEMENTS.WATER);
+          if (stoneMoved) this.sound.playDrop(true);
+          if (waterMoved) this.sound.playWaterFlow();
         }
 
         if (ElementsEngine.hasPendingStep(this.grid) || this.grid.findFullRows().length > 0) {
@@ -420,6 +480,22 @@ class ElementaGame {
   }
 
   #resolveLineClears() {
+    const fullRows = this.grid.findFullRows();
+    if (fullRows.length === 0) {
+      return;
+    }
+
+    // Snapshot cells before clearing so visual shatter FX knows exact colors & coords
+    const clearedCells = [];
+    for (const y of fullRows) {
+      for (let x = 0; x < this.grid.cols; x++) {
+        const cell = this.grid.cells[y][x];
+        if (cell) {
+          clearedCells.push({ x, y, element: cell.element, id: cell.id });
+        }
+      }
+    }
+
     const { count } = this.grid.clearFullRows();
     if (count <= 0) {
       return;
@@ -436,12 +512,18 @@ class ElementaGame {
       this.maxChain = multiplier;
     }
 
+    this.sceneManager.triggerLineClearEffects(clearedCells, isChain);
+    this.sound.playLineClear(multiplier);
+
     if (isChain) {
       this.#showBanner(`CHAIN x${multiplier}! +${awarded}`, true);
+      this.#spawnPopup(`CHAIN x${multiplier}! +${awarded}`, 'popup-chain');
     } else if (count >= 4) {
       this.#showBanner(`ELEMENTA x4! +${awarded}`, true);
+      this.#spawnPopup(`ELEMENTA! +${awarded}`, 'popup-chain');
     } else {
       this.#showBanner(`${count} Satır! +${awarded}`, false);
+      this.#spawnPopup(`+${awarded}`);
     }
 
     this.#updateHud();
@@ -466,9 +548,10 @@ class ElementaGame {
   #triggerGameOver() {
     this.state = GAME_STATES.GAME_OVER;
     this.activePiece = null;
-    this.highlightKeys.clear();
+    this.highlightMap.clear();
     this.inputManager.resetHeldKeys();
     this.#clearAllHoldTimers();
+    this.sound.playGameOver();
 
     this.dom.finalScore.textContent = this.score.toLocaleString('tr-TR');
     this.dom.finalBest.textContent = this.bestScore.toLocaleString('tr-TR');
@@ -541,6 +624,23 @@ class ElementaGame {
     );
   }
 
+  #updateFps(rawDtMs) {
+    this.fpsFrames += 1;
+    this.fpsAccumMs += rawDtMs;
+    if (this.fpsAccumMs >= 400) {
+      const fps = Math.round((this.fpsFrames * 1000) / this.fpsAccumMs);
+      this.currentFps = fps;
+      this.fpsFrames = 0;
+      this.fpsAccumMs = 0;
+
+      if (this.dom.fpsCounter) {
+        this.dom.fpsCounter.textContent = `${fps} FPS`;
+        this.dom.fpsCounter.classList.toggle('fps-mid', fps >= 30 && fps < 50);
+        this.dom.fpsCounter.classList.toggle('fps-low', fps < 30);
+      }
+    }
+  }
+
   #renderNextPreview() {
     const canvas = this.dom.nextCanvas;
     const ctx = canvas.getContext('2d');
@@ -607,7 +707,7 @@ class ElementaGame {
       if (this.dropAccumulatorMs >= dropInterval) {
         this.dropAccumulatorMs -= dropInterval;
         if (this.activePiece && !this.activePiece.move(0, 1, this.grid)) {
-          this.#lockActivePiece();
+          this.#lockActivePiece(false);
         }
       }
     } else if (this.state === GAME_STATES.REACTION) {
@@ -619,9 +719,11 @@ class ElementaGame {
   }
 
   #loop = (now) => {
-    const dtMs = Math.min(50, Math.max(0, now - this.lastFrameTime));
+    const rawDtMs = Math.max(0, now - this.lastFrameTime);
+    const dtMs = Math.min(50, rawDtMs);
     this.lastFrameTime = now;
 
+    this.#updateFps(rawDtMs);
     this.#update(dtMs);
 
     const ghostCells =
@@ -633,8 +735,9 @@ class ElementaGame {
       this.grid,
       this.activePiece,
       ghostCells,
-      this.state === GAME_STATES.REACTION ? this.highlightKeys : null,
-      now / 1000
+      this.state === GAME_STATES.REACTION ? this.highlightMap : null,
+      now / 1000,
+      dtMs / 1000
     );
     this.sceneManager.render();
 

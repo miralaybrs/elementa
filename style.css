@@ -169,14 +169,14 @@ body {
 
 .icon-btn {
   appearance: none;
-  width: 38px;
+  width: 34px;
   height: 44px;
   border-radius: var(--radius-sm);
   border: 1px solid var(--glass-border);
   background: rgba(255, 255, 255, 0.07);
   color: var(--text-primary);
   font-family: var(--font-sans);
-  font-size: 0.98rem;
+  font-size: 0.92rem;
   font-weight: 700;
   cursor: pointer;
   display: flex;
@@ -215,6 +215,83 @@ body {
   display: block;
   width: 100%;
   height: 100%;
+}
+
+.fps-badge {
+  position: absolute;
+  top: 10px;
+  left: 10px;
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: rgba(11, 16, 23, 0.72);
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  backdrop-filter: blur(8px);
+  font-family: var(--font-mono);
+  font-size: 0.66rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: #78e08f;
+  pointer-events: none;
+  z-index: 6;
+}
+
+.fps-badge.fps-mid {
+  color: #f6b93b;
+}
+
+.fps-badge.fps-low {
+  color: #eb4d4b;
+}
+
+.popup-layer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+  z-index: 6;
+}
+
+.float-popup {
+  position: absolute;
+  left: 50%;
+  top: 44%;
+  transform: translate(-50%, 0);
+  font-family: var(--font-sans);
+  font-size: 1.08rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  color: #ffffff;
+  text-shadow: 0 3px 12px rgba(0, 0, 0, 0.75);
+  white-space: nowrap;
+  animation: popup-rise 0.9s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.float-popup.popup-chain {
+  font-size: 1.38rem;
+  color: #ffd089;
+}
+
+.float-popup.popup-burn {
+  color: #ff8c52;
+}
+
+.float-popup.popup-steam {
+  color: #9be2ff;
+}
+
+@keyframes popup-rise {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, 10px) scale(0.84);
+  }
+  18% {
+    opacity: 1;
+    transform: translate(-50%, -6px) scale(1.06);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -56px) scale(0.96);
+  }
 }
 
 .phase-pill {
