@@ -2,6 +2,8 @@ import {
   GAME_STATES,
   HARD_DROP_SCORE,
   LINE_CLEAR_SCORES,
+  LOCK_DELAY_MS,
+  MAX_LOCK_RESETS,
   METAL_META,
   SOFT_DROP_SCORE,
   getLevelConfig,
@@ -43,6 +45,8 @@ class ElementaGame {
     this.level = 1;
 
     this.dropAccumulatorMs = 0;
+    this.lockTimerMs = 0;
+    this.lockResets = 0;
     this.bannerTimerMs = 0;
     this.activeHoldTimers = new Map();
 
@@ -328,13 +332,33 @@ class ElementaGame {
     }
   }
 
+  #isPieceGrounded() {
+    if (!this.activePiece) return false;
+    return this.grid.collides(this.activePiece.matrix, this.activePiece.x, this.activePiece.y + 1);
+  }
+
+  #onTuckAction(wasGrounded) {
+    const nowGrounded = this.#isPieceGrounded();
+    if (!nowGrounded) {
+      // Piece slid off an edge over a gap — immediately resume falling
+      this.lockTimerMs = 0;
+      return;
+    }
+    if ((wasGrounded || nowGrounded) && this.lockResets < MAX_LOCK_RESETS) {
+      this.lockTimerMs = 0;
+      this.lockResets += 1;
+    }
+  }
+
   tryMove(dx, dy) {
     if (this.state !== GAME_STATES.PLAYING || !this.activePiece || this.hydraulics.finishing) {
       return false;
     }
+    const wasGrounded = this.#isPieceGrounded();
     const moved = this.activePiece.move(dx, dy, this.grid);
     if (moved && dx !== 0) {
       this.sound.playMove();
+      this.#onTuckAction(wasGrounded);
     }
     return moved;
   }
@@ -343,9 +367,11 @@ class ElementaGame {
     if (this.state !== GAME_STATES.PLAYING || !this.activePiece || this.hydraulics.finishing) {
       return false;
     }
+    const wasGrounded = this.#isPieceGrounded();
     const rotated = this.activePiece.rotate(this.grid, direction);
     if (rotated) {
       this.sound.playRotate();
+      this.#onTuckAction(wasGrounded);
     }
     return rotated;
   }
@@ -357,10 +383,12 @@ class ElementaGame {
     if (this.activePiece.move(0, 1, this.grid)) {
       this.#addScore(SOFT_DROP_SCORE);
       this.dropAccumulatorMs = 0;
+      this.lockTimerMs = 0;
       this.#updateHud();
       return true;
     }
-    this.#lockActivePiece(false);
+    // Gently speed up lock when pressing Down while grounded, still leaving room for a last slide
+    this.lockTimerMs += 110;
     return false;
   }
 
@@ -404,6 +432,8 @@ class ElementaGame {
     const { lockedCells, overflow } = this.grid.lockPiece(this.activePiece, ceilingGridY);
     this.activePiece = null;
     this.dropAccumulatorMs = 0;
+    this.lockTimerMs = 0;
+    this.lockResets = 0;
 
     this.sceneManager.triggerLockEffect(lockedCells, this.hydraulics.waterRows, isHardDrop);
     this.sound.playMetalDrop(unitWeight, isHardDrop);
@@ -464,6 +494,8 @@ class ElementaGame {
 
     this.activePiece = candidate;
     this.dropAccumulatorMs = 0;
+    this.lockTimerMs = 0;
+    this.lockResets = 0;
     this.#renderNextPreview();
   }
 
@@ -708,12 +740,21 @@ class ElementaGame {
 
         this.inputManager.update(dtMs);
 
-        const dropInterval = this.hydraulics.config.dropIntervalMs;
-        this.dropAccumulatorMs += dtMs;
-        if (this.dropAccumulatorMs >= dropInterval) {
-          this.dropAccumulatorMs -= dropInterval;
-          if (this.activePiece && !this.activePiece.move(0, 1, this.grid)) {
-            this.#lockActivePiece(false);
+        if (this.activePiece) {
+          if (this.#isPieceGrounded()) {
+            this.dropAccumulatorMs = 0;
+            this.lockTimerMs += dtMs;
+            if (this.lockTimerMs >= LOCK_DELAY_MS) {
+              this.#lockActivePiece(false);
+            }
+          } else {
+            this.lockTimerMs = 0;
+            const dropInterval = this.hydraulics.config.dropIntervalMs;
+            this.dropAccumulatorMs += dtMs;
+            if (this.dropAccumulatorMs >= dropInterval) {
+              this.dropAccumulatorMs -= dropInterval;
+              this.activePiece.move(0, 1, this.grid);
+            }
           }
         }
       }
@@ -736,13 +777,19 @@ class ElementaGame {
         ? this.activePiece.getGhostCells(this.grid)
         : [];
 
+    const lockProgress =
+      this.state === GAME_STATES.PLAYING && this.#isPieceGrounded()
+        ? Math.min(1, this.lockTimerMs / LOCK_DELAY_MS)
+        : 0;
+
     this.sceneManager.sync(
       this.grid,
       this.activePiece,
       ghostCells,
       this.hydraulics,
       now / 1000,
-      dtMs / 1000
+      dtMs / 1000,
+      lockProgress
     );
     this.sceneManager.render();
 

@@ -32,7 +32,7 @@ export class SceneManager {
     this.scene.add(this.boardGroup);
 
     this.blockGeometry = new RoundedBoxGeometry(0.92, 0.92, 0.92, 3, 0.1);
-    this.ghostGeometry = new RoundedBoxGeometry(0.9, 0.9, 0.9, 2, 0.1);
+    this.ghostGeometry = new RoundedBoxGeometry(0.84, 0.84, 0.84, 2, 0.09);
 
     this.materials = {};
     this.ghostMaterials = {};
@@ -49,9 +49,10 @@ export class SceneManager {
 
     this.particles = new ParticleSystem(this.boardGroup);
 
-    // Visual tweening per cell.id -> { vx, vyOffset, squash }
+    // Visual tweening per cell.id -> { gridY, squash }
     this.cellVisuals = new Map();
     this.bubbleTimer = 0;
+    this.foamTimer = 0;
     this.currentWaterRows = 0;
 
     this.resize();
@@ -72,11 +73,11 @@ export class SceneManager {
       this.ghostMaterials[key] = new THREE.MeshStandardMaterial({
         color: meta.color,
         emissive: new THREE.Color(meta.color),
-        emissiveIntensity: 0.22,
+        emissiveIntensity: 0.06,
         transparent: true,
-        opacity: 0.26,
-        roughness: 0.3,
-        metalness: 0.2,
+        opacity: 0.11,
+        roughness: 0.45,
+        metalness: 0.1,
         depthWrite: false,
       });
     }
@@ -169,37 +170,54 @@ export class SceneManager {
   }
 
   #buildHydraulicsMeshes() {
-    // 1. Pressurized 3D Water Column filling from wy = -10 up to wy = -10 + waterRows
-    const waterGeo = new THREE.BoxGeometry(GRID_COLS - 0.04, 1, 1.02);
+    // 1. Pressurized 3D Water Column — strictly below the bottom face of the metal slab
+    const waterGeo = new THREE.BoxGeometry(GRID_COLS - 0.08, 1, 0.92);
     this.waterMat = new THREE.MeshStandardMaterial({
-      color: 0x1893e8,
+      color: 0x158ce0,
       emissive: new THREE.Color(0x0c4c85),
       emissiveIntensity: 0.45,
       roughness: 0.16,
       metalness: 0.12,
       transparent: true,
-      opacity: 0.76,
+      opacity: 0.78,
     });
     this.waterMesh = new THREE.Mesh(waterGeo, this.waterMat);
-    this.waterMesh.position.set(0, -10, -0.04);
+    this.waterMesh.position.set(0, -10, -0.06);
     this.boardGroup.add(this.waterMesh);
 
-    // Glowing foam/pressure crest hugging the underside of the metal platform
-    const crestGeo = new THREE.BoxGeometry(GRID_COLS - 0.06, 0.16, 1.06);
+    // Pressurized foam crest neatly tucked strictly underneath the metal platform slab
+    const crestGeo = new THREE.BoxGeometry(GRID_COLS - 0.1, 0.14, 0.94);
     this.waterCrestMat = new THREE.MeshStandardMaterial({
-      color: 0x8be2ff,
-      emissive: new THREE.Color(0x4fc3ff),
-      emissiveIntensity: 0.75,
-      roughness: 0.15,
+      color: 0x9be9ff,
+      emissive: new THREE.Color(0x52c8ff),
+      emissiveIntensity: 0.72,
+      roughness: 0.18,
       transparent: true,
-      opacity: 0.88,
+      opacity: 0.85,
     });
     this.waterCrestMesh = new THREE.Mesh(crestGeo, this.waterCrestMat);
     this.boardGroup.add(this.waterCrestMesh);
 
+    // Animated internal swell/pressure bands rising inside the water column
+    const bandGeo = new THREE.PlaneGeometry(GRID_COLS - 0.16, 0.28);
+    this.waterBandMat = new THREE.MeshBasicMaterial({
+      color: 0x8be2ff,
+      transparent: true,
+      opacity: 0.18,
+      depthWrite: false,
+    });
+    this.waterBands = [];
+    for (let i = 0; i < 3; i++) {
+      const band = new THREE.Mesh(bandGeo, this.waterBandMat);
+      band.position.set(0, -10, 0.41);
+      band.visible = false;
+      this.boardGroup.add(band);
+      this.waterBands.push(band);
+    }
+
     // 2. Heavy Moving Metal Platform (Hydraulic Piston Slab)
     this.pistonGroup = new THREE.Group();
-    const slabGeo = new RoundedBoxGeometry(GRID_COLS - 0.04, 0.44, 1.16, 2, 0.06);
+    const slabGeo = new RoundedBoxGeometry(GRID_COLS - 0.04, 0.44, 1.18, 2, 0.06);
     const slabMat = new THREE.MeshStandardMaterial({
       color: 0x3f4c5e,
       roughness: 0.35,
@@ -217,7 +235,7 @@ export class SceneManager {
       roughness: 0.25,
     });
     const strip = new THREE.Mesh(stripGeo, this.pistonStripMat);
-    strip.position.set(0, 0, 0.56);
+    strip.position.set(0, 0, 0.57);
     this.pistonGroup.add(strip);
 
     // Twin hydraulic guide collars gripping the left/right rails
@@ -417,7 +435,7 @@ export class SceneManager {
     }
   }
 
-  sync(grid, activePiece, ghostCells, hydraulics, elapsedSec = 0, dtSec = 0.016) {
+  sync(grid, activePiece, ghostCells, hydraulics, elapsedSec = 0, dtSec = 0.016, lockProgress = 0) {
     this.particles.update(dtSec);
     this.#updateExitFx(dtSec);
 
@@ -453,18 +471,39 @@ export class SceneManager {
       this.topRailMat.emissiveIntensity = 0;
     }
 
-    // 2. Update Pressurized Water Column + Moving Metal Platform
+    // 2. Update Pressurized Water Column (strictly BELOW the metal slab bottom!) + Moving Platform
     const floorY = -GRID_ROWS / 2;
     const platformTopY = floorY + waterRows;
+    const pistonHeight = 0.44;
+    const pistonBottomY = platformTopY - pistonHeight;
+    const waterColHeight = Math.max(0, pistonBottomY - floorY);
 
-    if (waterRows > 0.02) {
+    if (waterColHeight > 0.04) {
       this.waterMesh.visible = true;
-      this.waterCrestMesh.visible = true;
-      this.waterMesh.scale.set(1, waterRows, 1);
-      this.waterMesh.position.set(0, floorY + waterRows / 2, -0.04);
+      this.waterMesh.scale.set(1, waterColHeight, 1);
+      this.waterMesh.position.set(0, floorY + waterColHeight / 2, -0.06);
 
-      const waveOffset = Math.sin(elapsedSec * (urgentWater ? 11 : 4.5)) * 0.03;
-      this.waterCrestMesh.position.set(0, platformTopY - 0.34 + waveOffset, 0.02);
+      // Frothy crest neatly tucked strictly underneath the metal bar
+      const showCrest = waterColHeight > 0.16;
+      this.waterCrestMesh.visible = showCrest;
+      if (showCrest) {
+        const waveOffset = Math.sin(elapsedSec * (urgentWater ? 12 : 5.5)) * 0.018;
+        this.waterCrestMesh.position.set(0, pistonBottomY - 0.08 + waveOffset, -0.04);
+      }
+
+      // Rising pressurized swell bands inside the water column
+      const bandSpeed = urgentWater ? 1.45 : 0.72;
+      for (let i = 0; i < this.waterBands.length; i++) {
+        const band = this.waterBands[i];
+        if (waterColHeight > 0.65) {
+          const phase = (elapsedSec * bandSpeed + i / this.waterBands.length) % 1;
+          band.position.y = floorY + 0.15 + phase * (waterColHeight - 0.32);
+          band.scale.y = 0.75 + 0.45 * Math.sin(elapsedSec * 5 + i * 2);
+          band.visible = true;
+        } else {
+          band.visible = false;
+        }
+      }
 
       if (urgentWater) {
         const pulse = 0.5 + 0.5 * Math.sin(elapsedSec * 12);
@@ -472,32 +511,45 @@ export class SceneManager {
         this.waterMat.emissive.setHex(0x1f7ec2);
         this.waterMat.emissiveIntensity = 0.55 + pulse * 0.45;
       } else {
-        this.waterMat.color.setHex(0x1893e8);
+        this.waterMat.color.setHex(0x158ce0);
         this.waterMat.emissive.setHex(0x0c4c85);
         this.waterMat.emissiveIntensity = 0.42 + 0.1 * Math.sin(elapsedSec * 3.5);
       }
 
-      // Emit rising pressurized water bubbles
+      // Rich pressurized water bubbling & turbulent under-bar foam
       this.bubbleTimer += dtSec;
-      const bubbleInterval = urgentWater ? 0.045 : 0.11;
+      const pressureRatio = hydraulics ? Math.min(1.5, hydraulics.getEffectivePressure() / 50) : 1;
+      const bubbleInterval = Math.max(0.02, (urgentWater ? 0.024 : 0.042) / Math.max(0.6, pressureRatio));
       if (this.bubbleTimer >= bubbleInterval) {
         this.bubbleTimer = 0;
-        const bx = (Math.random() - 0.5) * (GRID_COLS - 1.0);
-        const by = floorY + Math.random() * Math.max(0.2, waterRows - 0.4);
-        this.particles.emitWaterBubble(bx, by, urgentWater);
+        const burst = urgentWater ? 3 : 2;
+        for (let b = 0; b < burst; b++) {
+          const bx = (Math.random() - 0.5) * (GRID_COLS - 0.7);
+          const by = floorY + Math.random() * Math.max(0.15, waterColHeight - 0.25);
+          this.particles.emitWaterBubble(bx, by, pistonBottomY - 0.06, urgentWater);
+        }
+      }
+
+      this.foamTimer += dtSec;
+      const foamInterval = urgentWater ? 0.05 : 0.095;
+      if (this.foamTimer >= foamInterval && waterColHeight > 0.28) {
+        this.foamTimer = 0;
+        const fx = (Math.random() - 0.5) * (GRID_COLS - 0.9);
+        this.particles.emitWaterFoam(fx, pistonBottomY, urgentWater);
       }
     } else {
       // Water completely crushed & gone!
       this.waterMesh.visible = false;
       this.waterCrestMesh.visible = false;
+      for (const band of this.waterBands) band.visible = false;
     }
 
-    // Platform slab sits flush beneath y = 19 (with slight tremor when fighting high pressure)
+    // Platform slab sits flush beneath y = 19
     const pistonTremor =
       !finishing && waterRows > 0.05 && urgentWater
         ? Math.sin(elapsedSec * 45) * 0.03
         : 0;
-    this.pistonGroup.position.set(pistonTremor, platformTopY - 0.22, 0.02);
+    this.pistonGroup.position.set(pistonTremor, platformTopY - pistonHeight / 2, 0.02);
 
     // Status LED strip color on the piston slab
     if (finishing) {
@@ -538,7 +590,6 @@ export class SceneManager {
         }
 
         const pos = this.gridToWorld(x, vis.gridY, waterRows, 0);
-        // Hide blocks completely above the ceiling border if somehow pushed past
         if (pos.y > GRID_ROWS / 2 + 0.7) continue;
 
         const mesh = this.blockPool[blockIdx++];
@@ -558,9 +609,10 @@ export class SceneManager {
       }
     }
 
-    // 4. Render active falling metal piece
+    // 4. Render active falling metal piece (with subtle pulse during lock-delay tuck window)
     const activeCoordSet = new Set();
     if (activePiece) {
+      const lockPulse = lockProgress > 0 ? 1 - 0.045 * Math.sin(lockProgress * Math.PI * 3) : 1;
       for (const cell of activePiece.getCells()) {
         activeCoordSet.add(`${cell.x},${cell.y}`);
         const pos = this.gridToWorld(cell.x, cell.y, waterRows, 0.04);
@@ -572,7 +624,7 @@ export class SceneManager {
         const mesh = this.blockPool[blockIdx++];
         mesh.position.set(pos.x, pos.y, pos.z);
         mesh.material = this.materials[cell.metal];
-        mesh.scale.set(1, 1, 1);
+        mesh.scale.set(lockPulse, lockPulse, lockPulse);
         mesh.visible = true;
       }
     }
@@ -581,12 +633,12 @@ export class SceneManager {
       this.blockPool[i].visible = false;
     }
 
-    // 5. Render translucent ghost preview anchored to the moving platform
+    // 5. Render subtle translucent ghost preview anchored to the moving platform
     let ghostIdx = 0;
     if (activePiece && ghostCells && ghostCells.length > 0) {
       for (const cell of ghostCells) {
         if (activeCoordSet.has(`${cell.x},${cell.y}`)) continue;
-        const pos = this.gridToWorld(cell.x, cell.y, waterRows, -0.02);
+        const pos = this.gridToWorld(cell.x, cell.y, waterRows, -0.04);
         if (pos.y > GRID_ROWS / 2 + 0.4 || cell.x < 0 || cell.x >= GRID_COLS) {
           continue;
         }
@@ -614,6 +666,7 @@ export class SceneManager {
     this.ghostGeometry.dispose();
     this.waterMat.dispose();
     this.waterCrestMat.dispose();
+    this.waterBandMat.dispose();
     this.pistonStripMat.dispose();
     this.topRailMat.dispose();
     for (const mat of Object.values(this.materials)) mat.dispose();

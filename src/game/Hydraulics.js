@@ -85,6 +85,14 @@ export class HydraulicsEngine {
     };
   }
 
+  getRiseRampFactor() {
+    const duration = this.config.rampDurationSec || 10;
+    const t = Math.min(1, Math.max(0, this.elapsedSec / duration));
+    // Smoothstep ramp from 22% opening thrust up to 100% full hydraulic pressure
+    const smooth = t * t * (3 - 2 * t);
+    return 0.22 + 0.78 * smooth;
+  }
+
   update(dtSec, totalWeight) {
     this.lastWeight = totalWeight;
     this.elapsedSec += dtSec;
@@ -151,14 +159,15 @@ export class HydraulicsEngine {
     const netForce = this.getNetForce(totalWeight);
     let targetVel = 0;
     if (netForce > 0) {
-      // Water pushes platform UP
-      targetVel = Math.min(1.25, (netForce / 50) * 0.46 * this.config.riseScale);
+      // Water pushes platform UP — spools up gradually at level start to avoid instant opening panic
+      const ramp = this.getRiseRampFactor();
+      targetVel = Math.min(1.2, (netForce / 50) * 0.42 * this.config.riseScale * ramp);
     } else if (netForce < 0) {
       // Metal weight pushes platform DOWN
-      targetVel = Math.max(-1.6, (netForce / 50) * 0.68);
+      targetVel = Math.max(-1.65, (netForce / 50) * 0.7);
     }
 
-    const blend = 1 - Math.exp(-5.5 * dtSec);
+    const blend = 1 - Math.exp(-5.0 * dtSec);
     this.waterVelocity += (targetVel - this.waterVelocity) * blend;
 
     const minCushion = this.getMinWaterCushion();

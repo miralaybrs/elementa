@@ -121,6 +121,8 @@ export const LINE_VALVE_BONUS = Object.freeze({
 
 export const SOFT_DROP_SCORE = 1;
 export const HARD_DROP_SCORE = 2;
+export const LOCK_DELAY_MS = 460;
+export const MAX_LOCK_RESETS = 8;
 
 export function computeValveReduction(clearedWeight, lineCount) {
   if (lineCount <= 0) return 0;
@@ -136,10 +138,11 @@ export function getLevelConfig(level) {
       level: 1,
       startPressure: 50,
       creepPerSec: 0,
-      startWaterRows: 4.0,
-      parTimeSec: 50,
+      startWaterRows: 3.6,
+      parTimeSec: 55,
       dropIntervalMs: 820,
-      riseScale: 1.0,
+      riseScale: 0.92,
+      rampDurationSec: 11,
       surgeEnabled: false,
       surgeIntervalSec: 22,
       surgeDurationSec: 3.5,
@@ -157,10 +160,11 @@ export function getLevelConfig(level) {
       level: 2,
       startPressure: 72,
       creepPerSec: 0.35,
-      startWaterRows: 4.5,
-      parTimeSec: 60,
+      startWaterRows: 4.1,
+      parTimeSec: 62,
       dropIntervalMs: 720,
-      riseScale: 1.12,
+      riseScale: 1.05,
+      rampDurationSec: 9,
       surgeEnabled: false,
       surgeIntervalSec: 22,
       surgeDurationSec: 3.5,
@@ -182,10 +186,11 @@ export function getLevelConfig(level) {
     level: lv,
     startPressure: 95 + extra * 25,
     creepPerSec: Math.min(1.35, 0.55 + extra * 0.2),
-    startWaterRows: Math.min(7.0, 5.0 + extra * 0.5),
+    startWaterRows: Math.min(6.6, 4.6 + extra * 0.45),
     parTimeSec: 70 + extra * 10,
     dropIntervalMs: Math.max(240, Math.round(620 * Math.pow(0.88, extra))),
-    riseScale: Math.min(1.65, 1.22 + extra * 0.1),
+    riseScale: Math.min(1.58, 1.15 + extra * 0.1),
+    rampDurationSec: Math.max(5.5, 7.5 - extra * 0.5),
     surgeEnabled: true,
     surgeIntervalSec: Math.max(14, 20 - extra),
     surgeDurationSec: 3.5,

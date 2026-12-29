@@ -228,18 +228,39 @@ export class ParticleSystem {
   /**
    * Rising pressurized bubbles inside the water column beneath the platform.
    */
-  emitWaterBubble(wx, wy, urgent = false) {
+  emitWaterBubble(wx, wy, maxY, urgent = false) {
+    const speed = (urgent ? 3.2 : 1.9) + Math.random() * 1.6;
+    const distToTop = Math.max(0.25, maxY - wy);
+    const maxLife = Math.min(urgent ? 0.55 : 0.72, distToTop / speed);
     this.#spawnSpark(
       wx,
       wy,
-      0.38,
-      (Math.random() - 0.5) * 0.4,
-      (urgent ? 2.4 : 1.3) + Math.random() * 1.2,
-      0.08,
-      0.5,
+      0.34,
+      (Math.random() - 0.5) * (urgent ? 0.9 : 0.55),
+      speed,
+      0.06,
+      0.8,
       0.98,
-      0.38 + Math.random() * 0.35,
-      urgent ? 0xaef0ff : 0x5cc8ff
+      Math.max(0.16, maxLife),
+      urgent ? 0xc2f5ff : Math.random() < 0.4 ? 0xb5ecff : 0x5cc8ff
+    );
+  }
+
+  /**
+   * Frothy turbulent foam bubbles churning right under the metal platform bar.
+   */
+  emitWaterFoam(wx, underBarY, urgent = false) {
+    this.#spawnMist(
+      wx,
+      underBarY - 0.08 - Math.random() * 0.16,
+      0.3,
+      (Math.random() - 0.5) * (urgent ? 2.0 : 1.15),
+      0.15 + Math.random() * 0.35,
+      0.05,
+      -0.4,
+      0.93,
+      0.24 + Math.random() * 0.24,
+      urgent ? 0xffffff : 0xbceeff
     );
   }
 

@@ -154,3 +154,21 @@ test('Ceiling crush detection triggers when waterRows + stackHeight reaches GRID
   assert.equal(hyd.isCrushed(14), true);
   assert.equal(hyd.getClearanceRows(12), GRID_ROWS - 18);
 });
+
+test('Opening hydraulic rise spools up gradually without reducing full mid-level force', () => {
+  const hydEarly = new HydraulicsEngine(1);
+  assert.ok(hydEarly.getRiseRampFactor() < 0.3);
+  const startW = hydEarly.waterRows;
+  hydEarly.update(1.0, 0);
+  const earlyDelta = hydEarly.waterRows - startW;
+
+  const hydFull = new HydraulicsEngine(1);
+  hydFull.elapsedSec = hydFull.config.rampDurationSec;
+  assert.equal(hydFull.getRiseRampFactor(), 1);
+  const startW2 = hydFull.waterRows;
+  hydFull.update(1.0, 0);
+  const fullDelta = hydFull.waterRows - startW2;
+
+  assert.ok(earlyDelta > 0);
+  assert.ok(fullDelta > earlyDelta * 2.5);
+});
