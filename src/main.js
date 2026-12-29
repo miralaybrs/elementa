@@ -1,6 +1,8 @@
 import {
   BLOCK_COLORS,
   GAME_STATES,
+  GRID_COLS,
+  GRID_ROWS,
   HARD_DROP_SCORE,
   LINE_CLEAR_SCORES,
   LOCK_DELAY_MS,
@@ -52,6 +54,8 @@ class ElementaGame {
     this.currentFps = 0;
 
     this.dom = {
+      playRow: document.querySelector('.play-row'),
+      floodSidebar: document.getElementById('flood-sidebar'),
       stageWrapper: document.getElementById('stage-wrapper'),
       canvasContainer: document.getElementById('canvas-container'),
       nextCard: document.querySelector('.next-mini-card'),
@@ -140,10 +144,11 @@ class ElementaGame {
     this.#bindButtons();
     this.#updateMuteButton();
 
-    window.addEventListener('resize', () => this.sceneManager.resize());
-    if (typeof ResizeObserver !== 'undefined') {
-      this.resizeObserver = new ResizeObserver(() => this.sceneManager.resize());
-      this.resizeObserver.observe(this.dom.canvasContainer);
+    this.#layoutStage();
+    window.addEventListener('resize', () => this.#layoutStage());
+    if (typeof ResizeObserver !== 'undefined' && this.dom.playRow) {
+      this.resizeObserver = new ResizeObserver(() => this.#layoutStage());
+      this.resizeObserver.observe(this.dom.playRow);
     }
 
     this.#updateOverlays();
@@ -153,6 +158,48 @@ class ElementaGame {
 
     this.lastFrameTime = performance.now();
     requestAnimationFrame(this.#loop);
+  }
+
+  /**
+   * Computes exact pixel-square (1:2) dimensions for #stage-wrapper so every block
+   * is 100% square (never stretched!) while still filling the stage edge-to-edge.
+   */
+  #layoutStage() {
+    const row = this.dom.playRow;
+    const stage = this.dom.stageWrapper;
+    const sidebar = this.dom.floodSidebar;
+    if (!row || !stage) {
+      this.sceneManager.resize();
+      return;
+    }
+
+    const rowW = row.clientWidth;
+    const rowH = row.clientHeight;
+    if (rowW <= 0 || rowH <= 0) return;
+
+    const gap = 6;
+    const minSidebarW = 48;
+    const borderPx = 3; // 1.5px border on each side
+    const maxCanvasW = Math.max(100, rowW - minSidebarW - gap - borderPx);
+    const maxCanvasH = Math.max(200, rowH - borderPx);
+
+    const cellPx = Math.max(10, Math.floor(Math.min(maxCanvasW / GRID_COLS, maxCanvasH / GRID_ROWS)));
+    const canvasW = cellPx * GRID_COLS;
+    const canvasH = cellPx * GRID_ROWS;
+    const boxW = canvasW + borderPx;
+    const boxH = canvasH + borderPx;
+
+    stage.style.width = `${boxW}px`;
+    stage.style.height = `${boxH}px`;
+
+    if (sidebar) {
+      const remainingW = rowW - boxW - gap;
+      const sideW = Math.max(minSidebarW, Math.min(62, Math.floor(remainingW)));
+      sidebar.style.width = `${sideW}px`;
+      sidebar.style.height = `${boxH}px`;
+    }
+
+    this.sceneManager.resize();
   }
 
   #triggerStagePulse(kind = 'clear') {

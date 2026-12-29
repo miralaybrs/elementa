@@ -403,18 +403,20 @@ button {
   cursor: not-allowed;
 }
 
-/* Play row: Full-bleed single 3D Arena + Slim Right Liquid Glass Surge Vial */
+/* Play row: Pixel-exact 1:2 Single Liquid Glass Stage + Matching Right Surge Vial */
 .play-row {
   flex: 1;
   min-height: 0;
   width: 100%;
   display: flex;
+  align-items: center;
+  justify-content: center;
   gap: 6px;
 }
 
 .stage-wrapper {
   position: relative;
-  flex: 1;
+  flex: 0 0 auto;
   min-width: 0;
   min-height: 0;
   border-radius: var(--radius-lg);
@@ -1366,6 +1368,42 @@ button {
     background: transparent;
     backdrop-filter: none;
     -webkit-backdrop-filter: none;
-    padding: max(8px, env(safe-area-inset-top)) 8px calc(14px + env(safe-area-inset-bottom));
+    padding: max(8px, env(safe-area-inset-top)) 8px calc(12px + env(safe-area-inset-bottom));
   }
 }
+
+@media (max-height: 760px) {
+  .game-frame {
+    gap: 6px;
+    padding-top: max(6px, env(safe-area-inset-top));
+    padding-bottom: calc(8px + env(safe-area-inset-bottom));
+  }
+
+  .top-hud {
+    padding: 4px 6px;
+  }
+
+  .icon-btn {
+    height: 38px;
+  }
+
+  .touch-controls {
+    gap: 8px;
+  }
+
+  .pad-left,
+  .pad-right {
+    gap: 6px;
+  }
+
+  .touch-btn,
+  .touch-btn-rotate {
+    height: 46px;
+  }
+
+  .touch-btn-soft,
+  .touch-btn-accent {
+    height: 39px;
+  }
+}
+
