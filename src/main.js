@@ -140,11 +140,6 @@ class ElementaGame {
     this.#bindButtons();
     this.#updateMuteButton();
 
-    this.gyroEnabled = false;
-    this.gyroPermissionAsked = false;
-    this.gyroNeutralBeta = null;
-    this.#initMotionParallax();
-
     window.addEventListener('resize', () => this.sceneManager.resize());
     if (typeof ResizeObserver !== 'undefined') {
       this.resizeObserver = new ResizeObserver(() => this.sceneManager.resize());
@@ -158,72 +153,6 @@ class ElementaGame {
 
     this.lastFrameTime = performance.now();
     requestAnimationFrame(this.#loop);
-  }
-
-  #onDeviceOrientation = (event) => {
-    if (typeof event.gamma !== 'number' || typeof event.beta !== 'number') return;
-    if (this.gyroNeutralBeta === null) {
-      this.gyroNeutralBeta = event.beta;
-    } else {
-      // Gently drift neutral vertical angle so changing posture stays comfortable
-      this.gyroNeutralBeta += (event.beta - this.gyroNeutralBeta) * 0.004;
-    }
-
-    const nx = Math.max(-1, Math.min(1, event.gamma / 26));
-    const ny = Math.max(-1, Math.min(1, (event.beta - this.gyroNeutralBeta) / 22));
-    this.sceneManager.setParallaxInput(nx, -ny, true);
-  };
-
-  #attachGyroListener() {
-    if (this.gyroEnabled) return;
-    this.gyroEnabled = true;
-    this.gyroNeutralBeta = null;
-    window.addEventListener('deviceorientation', this.#onDeviceOrientation, { passive: true });
-  }
-
-  #requestGyroPermission() {
-    if (this.gyroEnabled || this.gyroPermissionAsked) return;
-    if (typeof window === 'undefined' || typeof window.DeviceOrientationEvent === 'undefined') {
-      return;
-    }
-    this.gyroPermissionAsked = true;
-
-    if (typeof window.DeviceOrientationEvent.requestPermission === 'function') {
-      window.DeviceOrientationEvent.requestPermission()
-        .then((res) => {
-          if (res === 'granted') {
-            this.#attachGyroListener();
-          }
-        })
-        .catch(() => {
-          // Ignore if iOS user declines or non-HTTPS context
-        });
-    } else {
-      this.#attachGyroListener();
-    }
-  }
-
-  #initMotionParallax() {
-    // Non-iOS mobile devices expose DeviceOrientationEvent directly without prompt
-    if (
-      typeof window !== 'undefined' &&
-      typeof window.DeviceOrientationEvent !== 'undefined' &&
-      typeof window.DeviceOrientationEvent.requestPermission !== 'function'
-    ) {
-      this.#attachGyroListener();
-    }
-
-    // Desktop mouse pointer parallax fallback (ignored when touch/gyro is active)
-    window.addEventListener(
-      'pointermove',
-      (e) => {
-        if (e.pointerType === 'touch' || this.sceneManager.usingGyro) return;
-        const nx = (e.clientX / Math.max(1, window.innerWidth)) * 2 - 1;
-        const ny = (e.clientY / Math.max(1, window.innerHeight)) * 2 - 1;
-        this.sceneManager.setParallaxInput(nx * 0.65, -ny * 0.45, false);
-      },
-      { passive: true }
-    );
   }
 
   #triggerStagePulse(kind = 'clear') {
@@ -291,26 +220,11 @@ class ElementaGame {
   }
 
   #bindButtons() {
-    this.dom.btnStart.addEventListener('click', () => {
-      this.#requestGyroPermission();
-      this.startNewGame();
-    });
-    this.dom.btnNextLevel.addEventListener('click', () => {
-      this.#requestGyroPermission();
-      this.startNextLevel();
-    });
-    this.dom.btnResume.addEventListener('click', () => {
-      this.#requestGyroPermission();
-      this.togglePause();
-    });
-    this.dom.btnPauseRestart.addEventListener('click', () => {
-      this.#requestGyroPermission();
-      this.startNewGame();
-    });
-    this.dom.btnRestart.addEventListener('click', () => {
-      this.#requestGyroPermission();
-      this.startNewGame();
-    });
+    this.dom.btnStart.addEventListener('click', () => this.startNewGame());
+    this.dom.btnNextLevel.addEventListener('click', () => this.startNextLevel());
+    this.dom.btnResume.addEventListener('click', () => this.togglePause());
+    this.dom.btnPauseRestart.addEventListener('click', () => this.startNewGame());
+    this.dom.btnRestart.addEventListener('click', () => this.startNewGame());
     this.dom.btnPause.addEventListener('click', () => this.togglePause());
     this.dom.btnMute.addEventListener('click', () => {
       this.sound.toggleMute();

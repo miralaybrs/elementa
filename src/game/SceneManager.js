@@ -22,35 +22,34 @@ export class SceneManager {
 
     this.scene = new THREE.Scene();
 
-    // Wider 44-deg 3D perspective so top faces, rounded bevels, and crystal walls pop in real 3D
-    this.camera = new THREE.PerspectiveCamera(44, 1, 0.1, 140);
-    this.baseCamPos = new THREE.Vector3(0, 2.25, 24);
-    this.lookTarget = new THREE.Vector3(0, -0.35, 0);
+    // Exact 1:1 edge-to-edge OrthographicCamera mapped directly to the 10x20 grid (ZERO inner box / ZERO margins!)
+    this.camera = new THREE.OrthographicCamera(
+      -GRID_COLS / 2,
+      GRID_COLS / 2,
+      GRID_ROWS / 2,
+      -GRID_ROWS / 2,
+      0.1,
+      60
+    );
+    this.baseCamPos = new THREE.Vector3(0, 0, 20);
+    this.camera.position.copy(this.baseCamPos);
+    this.camera.lookAt(0, 0, 0);
 
-    // Dynamic 3D camera parallax (mobile gyroscope / pointer / gentle organic sway)
-    this.parallaxTargetX = 0;
-    this.parallaxTargetY = 0;
-    this.parallaxCurrentX = 0;
-    this.parallaxCurrentY = 0;
-    this.usingGyro = false;
-    this.pieceFollowX = 0;
-
-    // Punchy arcade camera & board physics (shake, roll, zoom kick, hard-drop recoil)
+    // Punchy arcade screen shake & elastic board recoil (no 3D camera drift)
     this.shakeIntensity = 0;
-    this.shakeRoll = 0;
     this.camZoomKick = 0;
     this.boardRecoilY = 0;
     this.boardRecoilVel = 0;
 
     this.renderer = new THREE.WebGLRenderer({
       antialias: true,
-      alpha: true,
+      alpha: false,
       powerPreference: 'high-performance',
     });
-    this.renderer.setClearColor(0x000000, 0);
+    this.renderer.setClearColor(0x5cc4fa, 1);
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 1.0;
+    this.renderer.toneMappingExposure = 1.02;
     this.container.appendChild(this.renderer.domElement);
 
     this.envRenderTarget = createStudioEnvMap(this.renderer);
@@ -59,10 +58,10 @@ export class SceneManager {
     this.boardGroup = new THREE.Group();
     this.scene.add(this.boardGroup);
 
-    // Deep sculptural 3D rounded cubes (extra Z depth + plump bevels for unmistakable 3D volume)
-    this.blockGeometry = new RoundedBoxGeometry(0.96, 0.96, 1.18, 4, 0.16);
-    this.ghostGeometry = new RoundedBoxGeometry(0.86, 0.86, 0.98, 2, 0.12);
-    this.beamGeometry = new THREE.BoxGeometry(GRID_COLS + 0.6, 0.92, 1.45);
+    // Plump glossy beveled candy cubes filling each grid cell cleanly edge-to-edge
+    this.blockGeometry = new RoundedBoxGeometry(0.95, 0.95, 0.95, 3, 0.16);
+    this.ghostGeometry = new RoundedBoxGeometry(0.86, 0.86, 0.86, 2, 0.12);
+    this.beamGeometry = new THREE.BoxGeometry(GRID_COLS + 1.0, 0.94, 1.2);
 
     const { materials, chargedMaterials, ghostMaterials, textures } = createBlockMaterials();
     this.materials = materials;
@@ -71,7 +70,7 @@ export class SceneManager {
     this.ownedTextures = textures;
 
     this.#initLights();
-    this.#buildBoardFrame();
+    this.#buildBoardBackdrop();
     this.#buildHydraulicsMeshes();
 
     this.blockPool = [];
@@ -92,7 +91,7 @@ export class SceneManager {
     this.frozenLerp = 0;
     this.urgencyLerp = 0;
 
-    // Juicy active-piece 3D spring animations
+    // Juicy active-piece spring animations
     this.spawnPopTimer = 0;
     this.rotateBounce = 0;
     this.moveTilt = 0;
@@ -103,107 +102,45 @@ export class SceneManager {
   }
 
   #initLights() {
-    // High-contrast sunlit studio lighting: crisp gleaming top bevels + deep saturated candy faces
-    const hemiLight = new THREE.HemisphereLight(0xffffff, 0x2688d6, 0.62);
+    const hemiLight = new THREE.HemisphereLight(0xffffff, 0x2688d6, 0.68);
     this.scene.add(hemiLight);
 
-    const keyLight = new THREE.DirectionalLight(0xfffef8, 1.55);
-    keyLight.position.set(8, 18, 13);
+    const keyLight = new THREE.DirectionalLight(0xfffef8, 1.5);
+    keyLight.position.set(7, 14, 18);
     this.scene.add(keyLight);
 
-    const rimLeft = new THREE.DirectionalLight(0xb2ecff, 0.72);
-    rimLeft.position.set(-13, 6, 11);
+    const rimLeft = new THREE.DirectionalLight(0xb2ecff, 0.65);
+    rimLeft.position.set(-12, 5, 14);
     this.scene.add(rimLeft);
 
-    const rimRight = new THREE.DirectionalLight(0xffe9c2, 0.52);
-    rimRight.position.set(13, -3, 12);
-    this.scene.add(rimRight);
-
-    this.tankLight = new THREE.PointLight(0x36dcff, 1.6, 16, 1.5);
+    this.tankLight = new THREE.PointLight(0x36dcff, 1.4, 16, 1.5);
     this.tankLight.position.set(0, -8.5, 2.5);
     this.scene.add(this.tankLight);
   }
 
-  #buildBoardFrame() {
-    // Living sunlit coastal-aurora animated GLSL backdrop (the single full-size arena canvas)
+  #buildBoardBackdrop() {
+    // Full-bleed living sunlit coastal-aurora animated GLSL backdrop (oversized slightly so screen shake never shows gaps)
     this.backdropMat = createAnimatedBackdropMaterial(GRID_COLS, GRID_ROWS);
     const backdropPlane = new THREE.Mesh(
-      new THREE.PlaneGeometry(GRID_COLS + 0.08, GRID_ROWS + 0.08),
+      new THREE.PlaneGeometry(GRID_COLS + 1.4, GRID_ROWS + 2.0),
       this.backdropMat
     );
-    backdropPlane.position.set(0, 0, -0.64);
-    this.boardGroup.add(backdropPlane);
+    backdropPlane.position.set(0, 0, -0.8);
+    this.scene.add(backdropPlane);
 
-    // Tall sleek 3D translucent crystal-glass side walls (with gleaming front specular rim edges!)
-    const glassWallMat = new THREE.MeshPhysicalMaterial({
-      color: 0x7cd8ff,
-      emissive: new THREE.Color(0x0c7ec8),
-      emissiveIntensity: 0.14,
-      roughness: 0.08,
-      metalness: 0.06,
-      clearcoat: 1.0,
-      clearcoatRoughness: 0.05,
-      transparent: true,
-      opacity: 0.44,
-    });
-
-    const railThickness = 0.28;
-    const railDepth = 2.05;
-
-    const sideGeo = new RoundedBoxGeometry(
-      railThickness,
-      GRID_ROWS + 0.52,
-      railDepth,
-      2,
-      0.08
-    );
-    const leftRail = new THREE.Mesh(sideGeo, glassWallMat);
-    leftRail.position.set(-(GRID_COLS / 2 + railThickness / 2), 0, 0.18);
-    this.boardGroup.add(leftRail);
-
-    const rightRail = new THREE.Mesh(sideGeo, glassWallMat);
-    rightRail.position.set(GRID_COLS / 2 + railThickness / 2, 0, 0.18);
-    this.boardGroup.add(rightRail);
-
-    // Crisp luminous white-aqua front glass edge bevels (catches light just like polished acrylic walls!)
-    const edgeRimGeo = new THREE.BoxGeometry(0.06, GRID_ROWS + 0.44, 0.09);
-    const edgeRimMat = new THREE.MeshBasicMaterial({
-      color: 0xe6fbff,
-      transparent: true,
-      opacity: 0.88,
-    });
-    const leftFrontEdge = new THREE.Mesh(edgeRimGeo, edgeRimMat);
-    leftFrontEdge.position.set(-(GRID_COLS / 2 + 0.06), 0, 1.18);
-    this.boardGroup.add(leftFrontEdge);
-
-    const rightFrontEdge = new THREE.Mesh(edgeRimGeo, edgeRimMat);
-    rightFrontEdge.position.set(GRID_COLS / 2 + 0.06, 0, 1.18);
-    this.boardGroup.add(rightFrontEdge);
-
-    const bottomGeo = new RoundedBoxGeometry(
-      GRID_COLS + railThickness * 2,
-      0.34,
-      railDepth,
-      2,
-      0.09
-    );
-    const bottomRail = new THREE.Mesh(bottomGeo, glassWallMat);
-    bottomRail.position.set(0, -(GRID_ROWS / 2 + 0.17), 0.18);
-    this.boardGroup.add(bottomRail);
-
-    // Delicate luminous crystal 1m / 5m depth ruler tick marks along inner walls
+    // Subtle flush 1m / 5m depth tick notches along exact left & right edges (no extra inner box!)
     const tickMatMinor = new THREE.MeshBasicMaterial({
       color: 0xffffff,
       transparent: true,
-      opacity: 0.48,
+      opacity: 0.44,
     });
     const tickMatMajor = new THREE.MeshBasicMaterial({
       color: 0x0b7ec8,
       transparent: true,
-      opacity: 0.8,
+      opacity: 0.72,
     });
-    const minorGeo = new THREE.BoxGeometry(0.16, 0.035, 0.05);
-    const majorGeo = new THREE.BoxGeometry(0.28, 0.055, 0.05);
+    const minorGeo = new THREE.BoxGeometry(0.18, 0.035, 0.05);
+    const majorGeo = new THREE.BoxGeometry(0.32, 0.055, 0.05);
 
     for (let m = 1; m < GRID_ROWS; m++) {
       const isMajor = m % 5 === 0;
@@ -212,29 +149,23 @@ export class SceneManager {
       const wy = -GRID_ROWS / 2 + m;
 
       const leftTick = new THREE.Mesh(geo, mat);
-      leftTick.position.set(-GRID_COLS / 2 + (isMajor ? 0.14 : 0.08), wy, 0.72);
+      leftTick.position.set(-GRID_COLS / 2 + (isMajor ? 0.16 : 0.09), wy, 0.6);
       this.boardGroup.add(leftTick);
 
       const rightTick = new THREE.Mesh(geo, mat);
-      rightTick.position.set(GRID_COLS / 2 - (isMajor ? 0.14 : 0.08), wy, 0.72);
+      rightTick.position.set(GRID_COLS / 2 - (isMajor ? 0.16 : 0.09), wy, 0.6);
       this.boardGroup.add(rightTick);
     }
 
-    // Subtle glowing top ceiling glass bar (sky aqua normally, pulsing coral-rose in danger!)
-    const topGeo = new RoundedBoxGeometry(GRID_COLS + railThickness * 2, 0.22, 1.25, 2, 0.08);
-    this.topRailMat = new THREE.MeshPhysicalMaterial({
-      color: 0x56c8ff,
-      emissive: new THREE.Color(0x000000),
-      emissiveIntensity: 0,
-      roughness: 0.12,
-      metalness: 0.06,
-      clearcoat: 1.0,
-      clearcoatRoughness: 0.08,
+    // Subtle top ceiling danger glow strip (invisible normally, pulses bright coral when stack nears top!)
+    const topGeo = new THREE.PlaneGeometry(GRID_COLS + 0.6, 0.24);
+    this.topRailMat = new THREE.MeshBasicMaterial({
+      color: 0xff3b52,
       transparent: true,
-      opacity: 0.56,
+      opacity: 0,
     });
     const topRail = new THREE.Mesh(topGeo, this.topRailMat);
-    topRail.position.set(0, GRID_ROWS / 2 + 0.14, 0.14);
+    topRail.position.set(0, GRID_ROWS / 2 - 0.12, 0.85);
     this.boardGroup.add(topRail);
   }
 
@@ -243,36 +174,36 @@ export class SceneManager {
     const rodGeo = new THREE.CylinderGeometry(0.16, 0.16, 1, 14);
     const rodMat = new THREE.MeshStandardMaterial({
       color: 0xeef9ff,
-      roughness: 0.12,
-      metalness: 0.88,
+      roughness: 0.14,
+      metalness: 0.85,
     });
     this.leftRod = new THREE.Mesh(rodGeo, rodMat);
-    this.leftRod.position.set(-2.9, -10, -0.22);
+    this.leftRod.position.set(-2.9, -10, -0.2);
     this.boardGroup.add(this.leftRod);
 
     this.rightRod = new THREE.Mesh(rodGeo, rodMat);
-    this.rightRod.position.set(2.9, -10, -0.22);
+    this.rightRod.position.set(2.9, -10, -0.2);
     this.boardGroup.add(this.rightRod);
 
-    // 2. Custom GLSL Tropical Crystal Lagoon Water Shader (with layered underwater bubbles)
-    const waterGeo = new THREE.BoxGeometry(GRID_COLS - 0.04, 1, 1.22);
+    // 2. Full-width GLSL Tropical Crystal Lagoon Water Shader (wall-to-wall, zero gaps!)
+    const waterGeo = new THREE.PlaneGeometry(GRID_COLS + 1.2, 1);
     this.waterMat = createWaterShaderMaterial();
     this.waterMesh = new THREE.Mesh(waterGeo, this.waterMat);
-    this.waterMesh.position.set(0, -10, 0.04);
+    this.waterMesh.position.set(0, -10, 0.05);
     this.boardGroup.add(this.waterMesh);
 
-    // 3. 3D Glossy Instanced Rising Bubbles inside the water column (1 single draw call!)
+    // 3. 44 Glossy Instanced Rising Bubbles inside the water column (1 single draw call!)
     this.waterBubbleGeo = new THREE.SphereGeometry(1, 14, 12);
     this.waterBubbleMat = new THREE.MeshPhysicalMaterial({
-      color: 0xd8faff,
+      color: 0xe4fcff,
       emissive: new THREE.Color(0x88ebff),
-      emissiveIntensity: 0.24,
+      emissiveIntensity: 0.28,
       roughness: 0.04,
       metalness: 0.02,
       clearcoat: 1.0,
       clearcoatRoughness: 0.04,
       transparent: true,
-      opacity: 0.64,
+      opacity: 0.66,
       depthWrite: false,
     });
     this.waterBubbleMesh = new THREE.InstancedMesh(
@@ -288,10 +219,10 @@ export class SceneManager {
     this.waterBubbles = [];
     for (let i = 0; i < WATER_BUBBLE_COUNT; i++) {
       this.waterBubbles.push({
-        baseX: (Math.random() - 0.5) * (GRID_COLS - 0.9),
+        baseX: (Math.random() - 0.5) * (GRID_COLS - 0.4),
         yFrac: Math.random(),
-        z: 0.2 + Math.random() * 0.44,
-        radius: 0.065 + Math.pow(Math.random(), 1.8) * 0.16,
+        z: 0.22 + Math.random() * 0.36,
+        radius: 0.07 + Math.pow(Math.random(), 1.8) * 0.16,
         speed: 0.22 + Math.random() * 0.36,
         wobblePhase: Math.random() * Math.PI * 2,
         wobbleFreq: 2.2 + Math.random() * 2.4,
@@ -299,49 +230,32 @@ export class SceneManager {
       });
     }
 
-    // 4. Sleek Pearl-Glass & Sunlit Stripe Floating Platform Deck + glowing LED bar
+    // 4. Wall-to-wall Pearl-Glass & Sunlit Stripe Floating Platform Deck + glowing LED bar
     this.pistonGroup = new THREE.Group();
     const barrierTex = createBarrierTexture();
     this.ownedTextures.push(barrierTex);
 
-    const slabGeo = new RoundedBoxGeometry(GRID_COLS - 0.02, 0.44, 1.46, 3, 0.09);
+    const slabGeo = new RoundedBoxGeometry(GRID_COLS + 0.8, 0.44, 1.05, 2, 0.06);
     const slabMat = new THREE.MeshPhysicalMaterial({
       map: barrierTex,
-      roughness: 0.14,
-      metalness: 0.1,
-      clearcoat: 0.95,
-      clearcoatRoughness: 0.08,
+      roughness: 0.16,
+      metalness: 0.08,
+      clearcoat: 0.9,
+      clearcoatRoughness: 0.1,
     });
     const slab = new THREE.Mesh(slabGeo, slabMat);
     this.pistonGroup.add(slab);
 
-    const stripGeo = new THREE.BoxGeometry(GRID_COLS - 0.55, 0.1, 0.08);
+    const stripGeo = new THREE.BoxGeometry(GRID_COLS + 0.2, 0.1, 0.08);
     this.pistonStripMat = new THREE.MeshStandardMaterial({
       color: 0x16c2f5,
       emissive: new THREE.Color(0x16c2f5),
-      emissiveIntensity: 0.78,
+      emissiveIntensity: 0.8,
       roughness: 0.14,
     });
     const strip = new THREE.Mesh(stripGeo, this.pistonStripMat);
-    strip.position.set(0, 0.06, 0.72);
+    strip.position.set(0, 0.06, 0.56);
     this.pistonGroup.add(strip);
-
-    // Glossy crystal-aqua side guide collars
-    const collarGeo = new RoundedBoxGeometry(0.32, 0.58, 1.54, 2, 0.09);
-    const collarMat = new THREE.MeshPhysicalMaterial({
-      color: 0x32c4ff,
-      roughness: 0.12,
-      metalness: 0.12,
-      clearcoat: 1.0,
-      clearcoatRoughness: 0.06,
-    });
-    const leftCollar = new THREE.Mesh(collarGeo, collarMat);
-    leftCollar.position.set(-(GRID_COLS / 2 - 0.04), 0, 0);
-    this.pistonGroup.add(leftCollar);
-
-    const rightCollar = new THREE.Mesh(collarGeo, collarMat);
-    rightCollar.position.set(GRID_COLS / 2 - 0.04, 0, 0);
-    this.pistonGroup.add(rightCollar);
 
     this.boardGroup.add(this.pistonGroup);
   }
@@ -367,7 +281,7 @@ export class SceneManager {
         emissive: new THREE.Color(0x000000),
         emissiveIntensity: 0,
         roughness: 0.14,
-        metalness: 0.08,
+        metalness: 0.06,
         clearcoat: 1.0,
         transparent: true,
         opacity: 1,
@@ -378,7 +292,6 @@ export class SceneManager {
       this.fxPool.push(mesh);
     }
 
-    // Luminous 3D row-clear shockwave flash beams
     for (let i = 0; i < BEAM_POOL_SIZE; i++) {
       const mat = new THREE.MeshBasicMaterial({
         color: 0xffffff,
@@ -391,17 +304,6 @@ export class SceneManager {
       mesh.renderOrder = 5;
       this.boardGroup.add(mesh);
       this.beamPool.push(mesh);
-    }
-  }
-
-  /**
-   * Feeds normalized (-1..+1) tilt from mobile gyroscope or desktop pointer for 3D camera orbit.
-   */
-  setParallaxInput(nx, ny, isGyro = false) {
-    this.parallaxTargetX = THREE.MathUtils.clamp(nx, -1, 1);
-    this.parallaxTargetY = THREE.MathUtils.clamp(ny, -1, 1);
-    if (isGyro) {
-      this.usingGyro = true;
     }
   }
 
@@ -422,28 +324,27 @@ export class SceneManager {
     }
 
     const midY = floorY + waterColHeight * 0.5;
-    this._projVec.set(0, midY, 0.72).project(this.camera);
+    this._projVec.set(0, midY, 0.5).project(this.camera);
     const height = this.container.clientHeight || 1;
     const yPx = (1 - (this._projVec.y + 1) * 0.5) * height;
     return { visible: true, yPx };
   }
 
-  addScreenShake(amount, rollAmount = amount * 0.12) {
-    this.shakeIntensity = Math.min(0.85, Math.max(this.shakeIntensity, amount));
-    this.shakeRoll = Math.min(0.085, Math.max(this.shakeRoll, rollAmount));
+  addScreenShake(amount) {
+    this.shakeIntensity = Math.min(0.5, Math.max(this.shakeIntensity, amount));
   }
 
-  addCameraPunch(zoomKick = 0.65, recoilVel = -3.8) {
-    this.camZoomKick = Math.min(1.6, Math.max(this.camZoomKick, zoomKick));
+  addCameraPunch(zoomKick = 0.03, recoilVel = -3.4) {
+    this.camZoomKick = Math.min(0.06, Math.max(this.camZoomKick, zoomKick));
     this.boardRecoilVel += recoilVel;
   }
 
   triggerSpawnPop() {
-    this.spawnPopTimer = 0.2;
+    this.spawnPopTimer = 0.18;
   }
 
   triggerMoveTilt(dir) {
-    this.moveTilt = THREE.MathUtils.clamp(this.moveTilt - dir * 0.16, -0.22, 0.22);
+    this.moveTilt = THREE.MathUtils.clamp(this.moveTilt - dir * 0.13, -0.18, 0.18);
   }
 
   triggerRotateBounce() {
@@ -466,8 +367,8 @@ export class SceneManager {
   #spawnRowBeam(worldY, colorHex = 0xffffff, duration = 0.34) {
     const mesh = this.beamPool.find((m) => !m.visible);
     if (!mesh) return;
-    mesh.position.set(0, worldY, 0.22);
-    mesh.scale.set(0.25, 1.0, 1.0);
+    mesh.position.set(0, worldY, 0.45);
+    mesh.scale.set(0.3, 1.0, 1.0);
     mesh.material.color.setHex(colorHex);
     mesh.material.opacity = 0.92;
     mesh.visible = true;
@@ -483,7 +384,7 @@ export class SceneManager {
     const mesh = this.fxPool.find((m) => !m.visible);
     if (!mesh) return;
 
-    const pos = this.gridToWorld(x, y, waterRows, 0.18);
+    const pos = this.gridToWorld(x, y, waterRows, 0.35);
     const meta = BLOCK_COLORS[colorKey] ?? BLOCK_COLORS.I;
 
     mesh.position.set(pos.x, pos.y, pos.z);
@@ -496,19 +397,19 @@ export class SceneManager {
     mesh.material.opacity = 1;
     mesh.visible = true;
 
-    const spreadX = (x - (GRID_COLS - 1) / 2) * 0.75 + (Math.random() - 0.5) * 3.2;
+    const spreadX = (x - (GRID_COLS - 1) / 2) * 0.75 + (Math.random() - 0.5) * 3.0;
 
     this.activeFx.push({
       mesh,
       delay: staggerDelay,
       age: 0,
-      duration: 0.44,
+      duration: 0.42,
       spinX: (Math.random() - 0.5) * 14,
       spinY: (Math.random() - 0.5) * 14,
       spinZ: (Math.random() - 0.5) * 10,
       vx: spreadX * power,
-      vy: (2.6 + Math.random() * 2.8) * power,
-      vz: (4.4 + Math.random() * 2.8) * power,
+      vy: (2.6 + Math.random() * 2.6) * power,
+      vz: 2.2 * power,
     });
   }
 
@@ -521,21 +422,21 @@ export class SceneManager {
 
       this.cellVisuals.set(cell.id, {
         gridY: cell.y,
-        squash: isHardDrop ? 0.42 : 0.24,
+        squash: isHardDrop ? 0.4 : 0.22,
       });
 
-      const pos = this.gridToWorld(cell.x, cell.y, waterRows, 0.08);
+      const pos = this.gridToWorld(cell.x, cell.y, waterRows, 0.12);
       this.particles.emitBlockImpact(pos.x, pos.y, meta.color, cell.charged, isHardDrop);
     }
 
     if (isHardDrop) {
-      this.addScreenShake(anyCharged ? 0.34 : 0.22, anyCharged ? 0.032 : 0.018);
-      this.addCameraPunch(anyCharged ? 0.55 : 0.32, anyCharged ? -4.8 : -3.4);
+      this.addScreenShake(anyCharged ? 0.24 : 0.15);
+      this.addCameraPunch(anyCharged ? 0.025 : 0.014, anyCharged ? -4.2 : -2.9);
     } else if (anyCharged) {
-      this.addScreenShake(0.14, 0.012);
-      this.addCameraPunch(0.18, -1.6);
+      this.addScreenShake(0.1);
+      this.addCameraPunch(0.01, -1.4);
     } else {
-      this.boardRecoilVel -= 1.1;
+      this.boardRecoilVel -= 0.9;
     }
   }
 
@@ -546,16 +447,15 @@ export class SceneManager {
 
     for (const item of clearedCells) {
       rowSet.add(item.y);
-      const pos = this.gridToWorld(item.x, item.y, waterRows, 0.2);
+      const pos = this.gridToWorld(item.x, item.y, waterRows, 0.25);
       const meta = BLOCK_COLORS[item.colorKey] ?? BLOCK_COLORS.I;
       this.particles.emitLineClear(pos.x, pos.y, meta.color, multiLine);
       this.#spawnExitBlock(item.x, item.y, item.colorKey, waterRows, item.x * 0.012, power);
       this.cellVisuals.delete(item.id);
     }
 
-    // Spawn luminous 3D shockwave beams & sparks across every cleared row
     for (const rowY of rowSet) {
-      const pos = this.gridToWorld(0, rowY, waterRows, 0.22);
+      const pos = this.gridToWorld(0, rowY, waterRows, 0.3);
       this.#spawnRowBeam(pos.y, multiLine ? 0xfff59d : 0xd6fcff, multiLine ? 0.42 : 0.32);
       this.particles.emitRowShockwaveSparks(pos.y, multiLine);
     }
@@ -563,22 +463,15 @@ export class SceneManager {
     const platformWorldY = -GRID_ROWS / 2 + waterRows;
     this.particles.emitValveVent(platformWorldY, 1.3 + lineCount * 0.55);
 
-    // Big punchy multi-axis screen shake + camera roll + zoom kick + elastic board bounce!
-    this.addScreenShake(
-      Math.min(0.72, 0.32 + lineCount * 0.12),
-      Math.min(0.068, 0.028 + lineCount * 0.012)
-    );
-    this.addCameraPunch(
-      Math.min(1.45, 0.62 + lineCount * 0.25),
-      -3.5 - lineCount * 1.15
-    );
+    this.addScreenShake(Math.min(0.46, 0.22 + lineCount * 0.08));
+    this.addCameraPunch(Math.min(0.055, 0.025 + lineCount * 0.01), -3.2 - lineCount * 1.0);
   }
 
   triggerWaterRiseEffect(waterRows) {
     const platformWorldY = -GRID_ROWS / 2 + waterRows;
     this.particles.emitValveVent(platformWorldY, 1.25);
-    this.addScreenShake(0.36, 0.032);
-    this.addCameraPunch(0.38, 4.2); // Upward hydraulic jolt!
+    this.addScreenShake(0.24);
+    this.addCameraPunch(0.018, 3.6);
   }
 
   triggerPumpEffect(waterRows) {
@@ -586,22 +479,21 @@ export class SceneManager {
     this.#spawnRowBeam(platformWorldY, 0x9af6ff, 0.5);
     this.particles.emitFreezeBurst(platformWorldY);
     this.particles.emitValveVent(platformWorldY, 2.0);
-    this.addScreenShake(0.45, 0.04);
-    this.addCameraPunch(1.1, -5.2);
+    this.addScreenShake(0.32);
+    this.addCameraPunch(0.042, -4.4);
   }
 
   triggerFloorSealEffect() {
     this.#spawnRowBeam(-GRID_ROWS / 2 + 0.5, 0x9affc4, 0.65);
     this.particles.emitConfettiShower();
-    this.addScreenShake(0.48, 0.042);
-    this.addCameraPunch(1.25, -4.5);
+    this.addScreenShake(0.34);
+    this.addCameraPunch(0.045, -3.8);
   }
 
   resetEffects() {
     this.cellVisuals.clear();
     this.particles.clear();
     this.shakeIntensity = 0;
-    this.shakeRoll = 0;
     this.camZoomKick = 0;
     this.boardRecoilY = 0;
     this.boardRecoilVel = 0;
@@ -623,23 +515,14 @@ export class SceneManager {
     const width = Math.max(1, this.container.clientWidth);
     const height = Math.max(1, this.container.clientHeight);
 
-    this.camera.aspect = width / height;
+    // Exact 100% edge-to-edge 10x20 mapping — fills the ENTIRE single Liquid Glass stage box!
+    this.camera.left = -GRID_COLS / 2;
+    this.camera.right = GRID_COLS / 2;
+    this.camera.top = GRID_ROWS / 2;
+    this.camera.bottom = -GRID_ROWS / 2;
+    this.camera.zoom = 1;
     this.camera.updateProjectionMatrix();
     this.renderer.setSize(width, height, false);
-
-    // Fill the full play space tightly so the 3D crystal arena IS the entire stage (zero nested-box gaps!)
-    const boardHeight = GRID_ROWS + 0.58;
-    const boardWidth = GRID_COLS + 0.62;
-    const vFovRad = THREE.MathUtils.degToRad(this.camera.fov);
-    const distForHeight = boardHeight / (2 * Math.tan(vFovRad / 2));
-    const hFovRad = 2 * Math.atan(Math.tan(vFovRad / 2) * this.camera.aspect);
-    const distForWidth = boardWidth / (2 * Math.tan(hFovRad / 2));
-
-    const zDist = Math.max(distForHeight, distForWidth, 18.5) + 0.65;
-    this.lookTarget.set(0, -0.12, 0);
-    this.baseCamPos.set(0, 1.55, zDist);
-    this.camera.position.copy(this.baseCamPos);
-    this.camera.lookAt(this.lookTarget);
   }
 
   #updateExitFx(dtSec) {
@@ -682,7 +565,7 @@ export class SceneManager {
         continue;
       }
       const easeOut = 1 - Math.pow(1 - t, 3);
-      b.mesh.scale.set(0.35 + easeOut * 0.95, 1.15 - t * 0.85, 1 + easeOut * 0.5);
+      b.mesh.scale.set(0.35 + easeOut * 0.95, 1.15 - t * 0.85, 1);
       b.mesh.material.opacity = (1 - t) * 0.88;
     }
   }
@@ -705,9 +588,9 @@ export class SceneManager {
       this.moveTilt = 0;
     }
 
-    // Spring physics for elastic 3D board vertical recoil on hard drops & line clears
-    const springK = 190;
-    const damping = 14;
+    // Spring physics for elastic vertical recoil on hard drops & line clears
+    const springK = 200;
+    const damping = 15;
     const accel = -springK * this.boardRecoilY - damping * this.boardRecoilVel;
     this.boardRecoilVel += accel * dtSec;
     this.boardRecoilY += this.boardRecoilVel * dtSec;
@@ -715,7 +598,7 @@ export class SceneManager {
       this.boardRecoilY = 0;
       this.boardRecoilVel = 0;
     }
-    this.boardGroup.position.y = THREE.MathUtils.clamp(this.boardRecoilY, -0.55, 0.45);
+    this.boardGroup.position.y = THREE.MathUtils.clamp(this.boardRecoilY, -0.35, 0.3);
 
     const waterRows = flood ? flood.visualWaterRows : 0;
     this.currentWaterRows = waterRows;
@@ -731,77 +614,39 @@ export class SceneManager {
     this.frozenLerp += ((isFrozen ? 1 : 0) - this.frozenLerp) * stateBlend;
     this.urgencyLerp += ((isWarning ? 1 : 0) - this.urgencyLerp) * stateBlend;
 
-    // Animate the living sunlit coastal backdrop
+    // Animate the full-bleed sunlit coastal backdrop
     this.backdropMat.uniforms.uTime.value = elapsedSec;
     this.backdropMat.uniforms.uUrgency.value = this.urgencyLerp;
     this.backdropMat.uniforms.uFrozen.value = this.frozenLerp;
 
-    // 0. Dynamic 3D Parallax Camera (Gyroscope / Pointer / Active Piece Lean / Gentle Sway + Punchy Shake)
-    const camSmooth = 1 - Math.exp(-6.5 * dtSec);
-    this.parallaxCurrentX += (this.parallaxTargetX - this.parallaxCurrentX) * camSmooth;
-    this.parallaxCurrentY += (this.parallaxTargetY - this.parallaxCurrentY) * camSmooth;
-
-    let targetFollowX = 0;
-    if (activePiece) {
-      const cells = activePiece.getCells();
-      if (cells.length > 0) {
-        let sumX = 0;
-        for (const c of cells) sumX += c.x;
-        const avgX = sumX / cells.length;
-        targetFollowX = ((avgX - (GRID_COLS - 1) / 2) / (GRID_COLS / 2)) * 0.65;
-      }
+    // 0. Crisp camera screen shake + brief zoom kick (stays locked edge-to-edge!)
+    this.camZoomKick *= Math.exp(-12 * dtSec);
+    if (this.camZoomKick < 0.001) this.camZoomKick = 0;
+    const targetZoom = 1 + this.camZoomKick;
+    if (Math.abs(this.camera.zoom - targetZoom) > 0.0005) {
+      this.camera.zoom = targetZoom;
+      this.camera.updateProjectionMatrix();
     }
-    this.pieceFollowX += (targetFollowX - this.pieceFollowX) * (1 - Math.exp(-4.5 * dtSec));
 
-    // Gentle living 3D breathing sway when gyro isn't overriding
-    const idleSwayX = this.usingGyro ? 0 : Math.sin(elapsedSec * 0.62) * 0.52;
-    const idleSwayY = this.usingGyro ? 0 : Math.cos(elapsedSec * 0.45) * 0.2;
-
-    const orbitX = this.parallaxCurrentX * 1.65 + this.pieceFollowX * 0.65 + idleSwayX;
-    const orbitY = this.parallaxCurrentY * 0.85 + idleSwayY;
-
-    this.camZoomKick *= Math.exp(-10 * dtSec);
-    if (this.camZoomKick < 0.004) this.camZoomKick = 0;
-
-    let shakeX = 0;
-    let shakeY = 0;
-    let rollZ = 0;
     if (this.shakeIntensity > 0.003) {
-      shakeX = (Math.random() - 0.5) * 2 * this.shakeIntensity;
-      shakeY = (Math.random() - 0.5) * 2 * this.shakeIntensity;
-      rollZ = (Math.random() - 0.5) * 2 * this.shakeRoll;
+      const shakeX = (Math.random() - 0.5) * 2 * this.shakeIntensity;
+      const shakeY = (Math.random() - 0.5) * 2 * this.shakeIntensity;
+      this.camera.position.set(shakeX, shakeY, this.baseCamPos.z);
       this.shakeIntensity *= Math.pow(0.84, dtSec * 60);
-      this.shakeRoll *= Math.pow(0.84, dtSec * 60);
     } else {
       this.shakeIntensity = 0;
-      this.shakeRoll = 0;
+      this.camera.position.copy(this.baseCamPos);
     }
 
-    this.camera.position.set(
-      this.baseCamPos.x + orbitX + shakeX,
-      this.baseCamPos.y + orbitY + shakeY,
-      this.baseCamPos.z - this.camZoomKick
-    );
-    this.camera.lookAt(this.lookTarget);
-    if (rollZ !== 0) {
-      this.camera.rotation.z += rollZ;
-    }
-
-    // 1. Ceiling Danger Rail pulse when stack nears top
+    // 1. Ceiling Danger Pulse along top edge when stack nears top
     if (!isDrained && clearance <= 3) {
       const pulse = 0.5 + 0.5 * Math.sin(elapsedSec * 14);
-      this.topRailMat.color.setHex(0xff4d5a);
-      this.topRailMat.emissive.setHex(0xff384c);
-      this.topRailMat.emissiveIntensity = 0.4 + pulse * 0.7;
-      this.topRailMat.opacity = 0.85;
+      this.topRailMat.opacity = 0.45 + pulse * 0.45;
     } else {
-      this.topRailMat.color.setHex(0x56c8ff);
-      this.topRailMat.emissive.setHex(0x000000);
-      this.topRailMat.emissiveIntensity = 0;
-      this.topRailMat.opacity = 0.56;
+      this.topRailMat.opacity = 0;
     }
 
-    // 2. Tropical Crystal Lagoon GLSL Water Volume + 3D Rising Bubbles + Chrome Rods
+    // 2. Full-Width Bubbling Crystal Lagoon Water + Chrome Rods
     const floorY = -GRID_ROWS / 2;
     const platformTopY = floorY + waterRows;
     const pistonHeight = 0.44;
@@ -810,8 +655,8 @@ export class SceneManager {
 
     if (waterColHeight > 0.04) {
       this.waterMesh.visible = true;
-      this.waterMesh.scale.set(1, waterColHeight, 1);
-      this.waterMesh.position.set(0, floorY + waterColHeight / 2, 0.04);
+      this.waterMesh.scale.set(1, waterColHeight + 0.4, 1);
+      this.waterMesh.position.set(0, floorY + waterColHeight / 2 - 0.2, 0.05);
 
       this.waterMat.uniforms.uTime.value = elapsedSec;
       this.waterMat.uniforms.uUrgency.value = this.urgencyLerp;
@@ -820,16 +665,16 @@ export class SceneManager {
 
       this.leftRod.visible = true;
       this.rightRod.visible = true;
-      this.leftRod.scale.set(1, waterColHeight + 0.06, 1);
-      this.rightRod.scale.set(1, waterColHeight + 0.06, 1);
-      this.leftRod.position.y = floorY + waterColHeight / 2;
-      this.rightRod.position.y = floorY + waterColHeight / 2;
+      this.leftRod.scale.set(1, waterColHeight + 0.4, 1);
+      this.rightRod.scale.set(1, waterColHeight + 0.4, 1);
+      this.leftRod.position.y = floorY + waterColHeight / 2 - 0.15;
+      this.rightRod.position.y = floorY + waterColHeight / 2 - 0.15;
 
-      this.tankLight.intensity = isFrozen ? 1.9 : isWarning ? 2.3 : 1.5;
+      this.tankLight.intensity = isFrozen ? 1.8 : isWarning ? 2.2 : 1.4;
       this.tankLight.color.setHex(isFrozen ? 0xb8f8ff : isWarning ? 0xff7088 : 0x35d4ff);
       this.tankLight.position.y = floorY + waterColHeight * 0.6;
 
-      // Update 44 3D glossy rising bubbles strictly beneath pistonBottomY
+      // Update 44 glossy rising bubbles strictly beneath pistonBottomY
       const showBubbles = waterColHeight > 0.35;
       this.waterBubbleMesh.visible = showBubbles;
       if (showBubbles) {
@@ -849,8 +694,8 @@ export class SceneManager {
           b.yFrac += (b.speed * riseSpeedScale * dtSec) / Math.max(1.2, waterColHeight * 0.42);
           if (b.yFrac >= 1) {
             b.yFrac -= 1;
-            b.baseX = (Math.random() - 0.5) * (GRID_COLS - 0.9);
-            b.radius = 0.065 + Math.pow(Math.random(), 1.8) * 0.16;
+            b.baseX = (Math.random() - 0.5) * (GRID_COLS - 0.4);
+            b.radius = 0.07 + Math.pow(Math.random(), 1.8) * 0.16;
           }
 
           const by = floorY + 0.12 + b.yFrac * maxTravel;
@@ -858,8 +703,8 @@ export class SceneManager {
           const wobble = Math.sin(elapsedSec * b.wobbleFreq + b.wobblePhase) * b.wobbleAmp;
           const bx = THREE.MathUtils.clamp(
             b.baseX + wobble,
-            -GRID_COLS / 2 + 0.32,
-            GRID_COLS / 2 - 0.32
+            -GRID_COLS / 2 + 0.18,
+            GRID_COLS / 2 - 0.18
           );
 
           const edgeScale = Math.min(1, b.yFrac * 5.0) * Math.min(1, (1 - b.yFrac) * 6.5);
@@ -881,7 +726,7 @@ export class SceneManager {
           this.bubbleTimer = 0;
           const burst = isWarning ? 3 : 2;
           for (let b = 0; b < burst; b++) {
-            const bx = (Math.random() - 0.5) * (GRID_COLS - 0.7);
+            const bx = (Math.random() - 0.5) * (GRID_COLS - 0.5);
             const by = floorY + Math.random() * Math.max(0.15, waterColHeight - 0.25);
             this.particles.emitWaterBubble(bx, by, pistonBottomY - 0.06, isWarning);
           }
@@ -891,7 +736,7 @@ export class SceneManager {
         const foamInterval = isWarning ? 0.045 : 0.085;
         if (this.foamTimer >= foamInterval && waterColHeight > 0.28) {
           this.foamTimer = 0;
-          const fx = (Math.random() - 0.5) * (GRID_COLS - 0.9);
+          const fx = (Math.random() - 0.5) * (GRID_COLS - 0.6);
           this.particles.emitWaterFoam(fx, pistonBottomY, isWarning);
         }
       }
@@ -905,9 +750,9 @@ export class SceneManager {
 
     const tremor =
       !isDrained && !isFrozen && isWarning && waterRows > 0.05
-        ? Math.sin(elapsedSec * 48) * 0.045
+        ? Math.sin(elapsedSec * 48) * 0.04
         : 0;
-    this.pistonGroup.position.set(tremor, platformTopY - pistonHeight / 2, 0.06);
+    this.pistonGroup.position.set(tremor, platformTopY - pistonHeight / 2, 0.08);
 
     if (isDrained) {
       this.pistonStripMat.color.setHex(0x26cf68);
@@ -923,7 +768,7 @@ export class SceneManager {
       this.pistonStripMat.emissive.setHex(0x0ea5e9);
     }
 
-    // 3. Render locked sculptural 3D glossy blocks with squash-and-stretch + charged glints
+    // 3. Render locked glossy candy blocks with squash-and-stretch + charged glints
     this.glintTimer += dtSec;
     const emitGlintNow = this.glintTimer >= 0.2;
     if (emitGlintNow) this.glintTimer = 0;
@@ -950,7 +795,7 @@ export class SceneManager {
           vis.squash *= squashDecay;
         }
 
-        const pos = this.gridToWorld(x, vis.gridY, waterRows, 0.06);
+        const pos = this.gridToWorld(x, vis.gridY, waterRows, 0.08);
         if (pos.y > GRID_ROWS / 2 + 0.7) continue;
 
         if (emitGlintNow && cell.charged && Math.random() < 0.24) {
@@ -964,9 +809,9 @@ export class SceneManager {
           ? this.chargedMaterials[cell.colorKey]
           : this.materials[cell.colorKey];
 
-        const sx = 1 + vis.squash * 0.65;
-        const sy = 1 - vis.squash * 0.76;
-        const sz = 1 + vis.squash * 0.45;
+        const sx = 1 + vis.squash * 0.62;
+        const sy = 1 - vis.squash * 0.72;
+        const sz = 1 + vis.squash * 0.4;
         mesh.scale.set(sx, sy, sz);
         mesh.visible = true;
       }
@@ -978,18 +823,18 @@ export class SceneManager {
       }
     }
 
-    // 4. Render active falling piece with 3D spawn pop, slide banking tilt, rotate spin-pop & lock pulse
+    // 4. Render active falling piece with juicy spawn pop, move tilt, rotate bounce & lock pulse
     const activeCoordSet = new Set();
     if (activePiece) {
       let spawnScale = 1;
       if (this.spawnPopTimer > 0) {
-        const p = 1 - this.spawnPopTimer / 0.2;
-        spawnScale = 1 + Math.sin(p * Math.PI) * 0.18 - (1 - p) * 0.5;
+        const p = 1 - this.spawnPopTimer / 0.18;
+        spawnScale = 1 + Math.sin(p * Math.PI) * 0.16 - (1 - p) * 0.46;
       }
 
-      const rotSx = 1 + this.rotateBounce * 0.18;
-      const rotSy = 1 - this.rotateBounce * 0.14;
-      const rotTwistZ = this.rotateBounce * 0.16;
+      const rotSx = 1 + this.rotateBounce * 0.16;
+      const rotSy = 1 - this.rotateBounce * 0.13;
+      const rotTwistZ = this.rotateBounce * 0.14;
       const lockPulse = lockProgress > 0 ? 1 - 0.06 * Math.sin(lockProgress * Math.PI * 3.5) : 1;
 
       const fx = spawnScale * rotSx * lockPulse;
@@ -998,7 +843,7 @@ export class SceneManager {
 
       for (const cell of activePiece.getCells()) {
         activeCoordSet.add(`${cell.x},${cell.y}`);
-        const pos = this.gridToWorld(cell.x, cell.y, waterRows, 0.14);
+        const pos = this.gridToWorld(cell.x, cell.y, waterRows, 0.16);
         if (pos.y > GRID_ROWS / 2 + 0.6 || cell.x < 0 || cell.x >= GRID_COLS) {
           continue;
         }
@@ -1006,7 +851,7 @@ export class SceneManager {
 
         const mesh = this.blockPool[blockIdx++];
         mesh.position.set(pos.x, pos.y, pos.z);
-        mesh.rotation.set(0, this.moveTilt * 0.45, this.moveTilt + rotTwistZ);
+        mesh.rotation.set(0, 0, this.moveTilt + rotTwistZ);
         mesh.material = cell.charged
           ? this.chargedMaterials[cell.colorKey]
           : this.materials[cell.colorKey];
@@ -1019,7 +864,7 @@ export class SceneManager {
       this.blockPool[i].visible = false;
     }
 
-    // 5. Render subtle translucent 3D ghost preview
+    // 5. Render whisper-subtle translucent ghost preview
     let ghostIdx = 0;
     if (activePiece && ghostCells && ghostCells.length > 0) {
       for (const cell of ghostCells) {
