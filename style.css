@@ -1,43 +1,49 @@
 :root {
+  /* Unified "Candy Lagoon" Color Theme — shared seamlessly across 3D graphics & Sour Gummy typography */
+  --theme-cyan: #06ccff;
+  --theme-cyan-deep: #007eb8;
+  --theme-mango: #ffc808;
+  --theme-tangerine: #ff770a;
+  --theme-tangerine-deep: #d45200;
+  --theme-pink: #ff16b4;
+  --theme-pink-deep: #c40e82;
+  --theme-lime: #16db65;
+  --theme-lime-deep: #0a9444;
+  --theme-coral: #ff2236;
+  --theme-sapphire: #1c4eff;
+
   --sky-top: #bceeff;
   --sky-mid: #74d4ff;
   --sky-bottom: #38aef0;
 
   --glass-bg: linear-gradient(
     145deg,
-    rgba(255, 255, 255, 0.62) 0%,
-    rgba(255, 255, 255, 0.28) 52%,
-    rgba(240, 250, 255, 0.48) 100%
+    rgba(255, 255, 255, 0.64) 0%,
+    rgba(255, 255, 255, 0.3) 52%,
+    rgba(240, 250, 255, 0.5) 100%
   );
   --glass-bg-strong: linear-gradient(
     155deg,
-    rgba(255, 255, 255, 0.76) 0%,
-    rgba(245, 252, 255, 0.48) 55%,
-    rgba(232, 248, 255, 0.64) 100%
+    rgba(255, 255, 255, 0.8) 0%,
+    rgba(245, 252, 255, 0.54) 55%,
+    rgba(232, 248, 255, 0.7) 100%
   );
-  --glass-border: rgba(255, 255, 255, 0.8);
+  --glass-border: rgba(255, 255, 255, 0.82);
   --glass-shadow:
-    0 10px 28px rgba(10, 88, 152, 0.14),
+    0 10px 28px rgba(10, 88, 152, 0.15),
     inset 0 1.5px 1px rgba(255, 255, 255, 0.94),
     inset 0 -1.5px 3px rgba(16, 128, 198, 0.12);
 
-  --text-primary: #0b2b47;
-  --text-secondary: #2d5575;
-  --text-muted: #507898;
-
-  --cyan: #10c8e8;
-  --mango: #ffb81c;
-  --pink: #e84797;
-  --lime: #26cf68;
-  --coral: #ff4d5a;
-  --orange: #ff7b24;
+  --text-primary: #103660;
+  --text-secondary: #265682;
+  --text-muted: #3d75a4;
 
   --radius-xl: 28px;
   --radius-lg: 20px;
   --radius-md: 16px;
   --radius-sm: 12px;
 
-  --font-sans: 'Momo Trust Sans', system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-sans: 'Sour Gummy', system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
 }
 
 *,
@@ -56,7 +62,7 @@ body {
   background: linear-gradient(160deg, #b8ecff 0%, #83d8ff 48%, #4ab8f5 100%);
   color: var(--text-primary);
   font-family: var(--font-sans);
-  font-weight: 200;
+  font-weight: 500;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   user-select: none;
@@ -69,10 +75,9 @@ h2,
 h3,
 button {
   font-family: var(--font-sans);
-  font-weight: 400;
 }
 
-/* Living drifting liquid-color ambient backdrop behind Liquid Glass surfaces */
+/* Living drifting Candy Lagoon ambient orbs behind Liquid Glass surfaces */
 .ambient-bg {
   position: fixed;
   inset: 0;
@@ -94,7 +99,7 @@ button {
   height: 420px;
   top: -110px;
   left: -90px;
-  background: radial-gradient(circle, #fff3c4 0%, #7ee8ff 65%, transparent 100%);
+  background: radial-gradient(circle, #ffe888 0%, #6eeaff 65%, transparent 100%);
   animation: orb-drift-1 14s ease-in-out infinite alternate;
 }
 
@@ -103,7 +108,7 @@ button {
   height: 390px;
   bottom: -90px;
   right: -80px;
-  background: radial-gradient(circle, #7cf5dc 0%, #24b8f2 65%, transparent 100%);
+  background: radial-gradient(circle, #75f7c2 0%, #1eb8f5 65%, transparent 100%);
   animation: orb-drift-2 17s ease-in-out infinite alternate;
 }
 
@@ -112,8 +117,8 @@ button {
   height: 320px;
   top: 42%;
   left: 52%;
-  background: radial-gradient(circle, #ffd0e8 0%, #a6d8ff 68%, transparent 100%);
-  opacity: 0.52;
+  background: radial-gradient(circle, #ffb5e4 0%, #9ad4ff 68%, transparent 100%);
+  opacity: 0.56;
   animation: orb-drift-3 19s ease-in-out infinite alternate;
 }
 
@@ -146,7 +151,7 @@ button {
   overflow: hidden;
   backdrop-filter: blur(20px) saturate(190%);
   -webkit-backdrop-filter: blur(20px) saturate(190%);
-  border: 1px solid rgba(255, 255, 255, 0.82);
+  border: 1px solid rgba(255, 255, 255, 0.84);
   box-shadow:
     0 8px 20px rgba(10, 86, 146, 0.14),
     inset 0 1.5px 1px rgba(255, 255, 255, 0.96),
@@ -158,7 +163,6 @@ button {
   -webkit-tap-highlight-color: transparent;
 }
 
-/* Curved liquid-glass dome specular highlight on upper half of every glass button */
 .glass-btn::before {
   content: '';
   position: absolute;
@@ -169,7 +173,7 @@ button {
   border-radius: 999px;
   background: linear-gradient(
     180deg,
-    rgba(255, 255, 255, 0.72) 0%,
+    rgba(255, 255, 255, 0.74) 0%,
     rgba(255, 255, 255, 0.14) 75%,
     rgba(255, 255, 255, 0) 100%
   );
@@ -218,7 +222,7 @@ button {
   overflow: hidden;
 }
 
-/* Top Liquid Glass HUD */
+/* Top Liquid Glass HUD with Candy Lagoon color-coded Sour Gummy typography */
 .top-hud {
   display: flex;
   align-items: center;
@@ -237,52 +241,66 @@ button {
 }
 
 .metric {
-  background: rgba(255, 255, 255, 0.52);
-  border: 1px solid rgba(255, 255, 255, 0.78);
+  background: linear-gradient(145deg, rgba(232, 249, 255, 0.72), rgba(204, 240, 255, 0.46));
+  border: 1px solid rgba(255, 255, 255, 0.84);
   border-radius: var(--radius-sm);
-  padding: 5px 10px;
+  padding: 4px 10px;
   display: flex;
   flex-direction: column;
-  gap: 1px;
-  min-width: 66px;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.9);
+  gap: 0px;
+  min-width: 68px;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.92);
 }
 
 .metric-score {
-  min-width: 76px;
-  background: linear-gradient(145deg, rgba(255, 248, 232, 0.72), rgba(255, 234, 196, 0.45));
-  border-color: rgba(255, 224, 168, 0.88);
+  min-width: 78px;
+  background: linear-gradient(145deg, rgba(255, 246, 218, 0.8), rgba(255, 224, 174, 0.5));
+  border-color: rgba(255, 226, 166, 0.92);
 }
 
 .metric-label {
-  font-size: 0.6rem;
-  font-weight: 200;
-  letter-spacing: 0.1em;
-  color: var(--text-muted);
+  font-size: 0.64rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  color: var(--theme-cyan-deep);
+}
+
+.metric-score .metric-label {
+  color: var(--theme-tangerine-deep);
 }
 
 .metric-value {
-  font-size: 1.05rem;
-  font-weight: 400;
+  font-size: 1.12rem;
+  font-weight: 700;
   font-variant-numeric: tabular-nums;
-  color: var(--text-primary);
-  line-height: 1.15;
+  line-height: 1.1;
   transition: transform 0.16s cubic-bezier(0.34, 1.56, 0.64, 1);
 }
 
-.metric-value.pop {
-  transform: scale(1.22);
+.metric-level .metric-value {
+  background: linear-gradient(180deg, #0099e6 0%, #0a58b8 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
 }
 
 .metric-score .metric-value {
-  color: #d95d0b;
+  background: linear-gradient(180deg, #ff8c08 0%, #e04600 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.metric-value.pop {
+  transform: scale(1.24);
 }
 
 .metric-sub {
-  font-size: 0.62rem;
-  font-weight: 200;
-  letter-spacing: 0.05em;
-  color: var(--text-muted);
+  font-size: 0.66rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  color: var(--theme-cyan-deep);
+  -webkit-text-fill-color: var(--theme-cyan-deep);
 }
 
 .hud-right-tools {
@@ -300,35 +318,34 @@ button {
   gap: 1px;
   padding: 3px 6px;
   border-radius: var(--radius-sm);
-  background: rgba(255, 255, 255, 0.56);
-  border: 1px solid rgba(255, 255, 255, 0.82);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.92);
-  min-width: 48px;
+  background: rgba(255, 255, 255, 0.62);
+  border: 1px solid rgba(255, 255, 255, 0.86);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.94);
+  min-width: 50px;
 }
 
 .next-mini-card.is-charged {
-  background: linear-gradient(145deg, rgba(255, 248, 208, 0.85), rgba(255, 224, 128, 0.52));
-  border-color: rgba(255, 210, 92, 0.95);
-  box-shadow: 0 0 14px rgba(255, 198, 48, 0.42), inset 0 1px 0 #ffffff;
+  background: linear-gradient(145deg, rgba(255, 248, 204, 0.88), rgba(255, 222, 120, 0.56));
+  border-color: rgba(255, 206, 84, 0.95);
+  box-shadow: 0 0 14px rgba(255, 198, 48, 0.45), inset 0 1px 0 #ffffff;
 }
 
 #next-canvas {
-  width: 32px;
-  height: 32px;
+  width: 31px;
+  height: 31px;
   display: block;
 }
 
 .next-mini-label {
-  font-size: 0.56rem;
-  font-weight: 200;
-  letter-spacing: 0.04em;
-  color: var(--text-secondary);
-  line-height: 1;
+  font-size: 0.6rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  color: var(--theme-cyan-deep);
+  line-height: 1.05;
 }
 
 .next-mini-card.is-charged .next-mini-label {
-  font-weight: 400;
-  color: #b86600;
+  color: var(--theme-tangerine-deep);
 }
 
 .icon-btn {
@@ -338,14 +355,26 @@ button {
   border-radius: 13px;
   background: linear-gradient(
     155deg,
-    rgba(255, 255, 255, 0.72) 0%,
-    rgba(232, 247, 255, 0.42) 100%
+    rgba(255, 255, 255, 0.76) 0%,
+    rgba(232, 247, 255, 0.46) 100%
   );
   color: var(--text-primary);
   cursor: pointer;
   display: flex;
   align-items: center;
   justify-content: center;
+}
+
+.icon-btn.icon-aqua {
+  color: var(--theme-cyan-deep);
+}
+
+.icon-btn.icon-berry {
+  color: var(--theme-pink-deep);
+}
+
+.icon-btn.icon-mango {
+  color: var(--theme-tangerine-deep);
 }
 
 .icon-btn .ico {
@@ -414,7 +443,7 @@ button {
   0% { transform: scale(1) translate(0, 0); box-shadow: 0 0 0 rgba(255, 255, 255, 0); }
   22% {
     transform: scale(1.016) translate(-2px, 2px);
-    box-shadow: 0 0 28px rgba(255, 245, 165, 0.85), inset 0 0 18px rgba(255, 255, 255, 0.8);
+    box-shadow: 0 0 28px rgba(255, 232, 118, 0.88), inset 0 0 18px rgba(255, 255, 255, 0.8);
   }
   52% { transform: scale(0.994) translate(2px, -1px); }
   100% { transform: scale(1) translate(0, 0); }
@@ -424,7 +453,7 @@ button {
   0% { transform: scale(1); }
   25% {
     transform: scale(1.02);
-    box-shadow: 0 0 32px rgba(84, 234, 255, 0.95), inset 0 0 22px rgba(215, 252, 255, 0.9);
+    box-shadow: 0 0 32px rgba(6, 204, 255, 0.95), inset 0 0 22px rgba(215, 252, 255, 0.9);
   }
   60% { transform: scale(0.992); }
   100% { transform: scale(1); }
@@ -434,7 +463,7 @@ button {
   0% { transform: translate(0, 0); }
   25% {
     transform: translate(-3px, -3px);
-    box-shadow: 0 0 24px rgba(255, 68, 92, 0.72), inset 0 0 14px rgba(255, 120, 138, 0.65);
+    box-shadow: 0 0 24px rgba(255, 34, 54, 0.72), inset 0 0 14px rgba(255, 110, 128, 0.65);
   }
   55% { transform: translate(3px, 2px); }
   80% { transform: translate(-1.5px, 1px); }
@@ -457,7 +486,7 @@ button {
   width: 54px;
   flex-shrink: 0;
   border-radius: var(--radius-lg);
-  padding: 9px 5px 7px;
+  padding: 8px 5px 7px;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -469,30 +498,30 @@ button {
   display: flex;
   flex-direction: column;
   align-items: center;
-  line-height: 1.05;
+  line-height: 1.02;
 }
 
 .gauge-num {
-  font-size: 1.12rem;
-  font-weight: 400;
+  font-size: 1.2rem;
+  font-weight: 800;
   font-variant-numeric: tabular-nums;
-  color: #0982c8;
+  color: var(--theme-cyan-deep);
 }
 
 .gauge-num.is-urgent {
-  color: #e02944;
+  color: var(--theme-coral);
 }
 
 .gauge-num.is-zero {
-  color: #129f4e;
+  color: var(--theme-lime-deep);
 }
 
 .gauge-unit {
-  font-size: 0.54rem;
-  font-weight: 200;
-  letter-spacing: 0.1em;
-  color: var(--text-muted);
-  margin-top: 2px;
+  font-size: 0.58rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  color: #1678b8;
+  margin-top: 1px;
 }
 
 .gauge-track {
@@ -501,15 +530,14 @@ button {
   width: 18px;
   min-height: 70px;
   border-radius: 999px;
-  background: rgba(255, 255, 255, 0.36);
-  border: 1px solid rgba(255, 255, 255, 0.76);
+  background: rgba(255, 255, 255, 0.38);
+  border: 1px solid rgba(255, 255, 255, 0.78);
   box-shadow:
     inset 0 2px 6px rgba(10, 82, 138, 0.14),
-    0 1px 0 rgba(255, 255, 255, 0.7);
+    0 1px 0 rgba(255, 255, 255, 0.72);
   overflow: hidden;
 }
 
-/* Vertical liquid glass specular tube reflection */
 .gauge-track::after {
   content: '';
   position: absolute;
@@ -518,7 +546,7 @@ button {
   left: 3px;
   width: 4px;
   border-radius: 999px;
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.78), rgba(255, 255, 255, 0.2));
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.8), rgba(255, 255, 255, 0.22));
   pointer-events: none;
   z-index: 2;
 }
@@ -528,15 +556,15 @@ button {
   left: 0;
   right: 0;
   bottom: 0;
-  background: linear-gradient(180deg, #5be8ff 0%, #0ea5eb 100%);
+  background: linear-gradient(180deg, #52eaff 0%, #06a0eb 100%);
   border-radius: 999px;
-  box-shadow: 0 -2px 10px rgba(32, 206, 255, 0.5);
+  box-shadow: 0 -2px 10px rgba(6, 204, 255, 0.52);
   transition: height 0.08s linear, background 0.2s ease;
 }
 
 .gauge-surge-fill.is-warning {
-  background: linear-gradient(180deg, #ff7b89 0%, #eb2c45 100%);
-  box-shadow: 0 -2px 12px rgba(255, 76, 98, 0.6);
+  background: linear-gradient(180deg, #ff7086 0%, #eb1e3a 100%);
+  box-shadow: 0 -2px 12px rgba(255, 34, 54, 0.62);
 }
 
 .gauge-surge-fill.is-frozen {
@@ -544,19 +572,19 @@ button {
 }
 
 .gauge-timer {
-  font-size: 0.76rem;
-  font-weight: 400;
+  font-size: 0.82rem;
+  font-weight: 700;
   font-variant-numeric: tabular-nums;
-  color: var(--text-secondary);
+  color: var(--theme-cyan-deep);
 }
 
 .gauge-timer.is-warning {
-  color: #e02944;
+  color: var(--theme-coral);
   animation: pulse-blink 0.55s ease-in-out infinite;
 }
 
 .gauge-timer.is-frozen {
-  color: #0b96cf;
+  color: #0694cf;
 }
 
 @keyframes pulse-blink {
@@ -569,7 +597,7 @@ button {
   width: 44px;
   height: 56px;
   border-radius: 16px;
-  background: rgba(255, 255, 255, 0.42);
+  background: rgba(255, 255, 255, 0.44);
   color: var(--text-secondary);
   cursor: not-allowed;
   display: flex;
@@ -583,7 +611,7 @@ button {
   left: 0;
   right: 0;
   bottom: 0;
-  background: linear-gradient(180deg, rgba(102, 232, 255, 0.85) 0%, rgba(16, 168, 238, 0.85) 100%);
+  background: linear-gradient(180deg, rgba(102, 232, 255, 0.86) 0%, rgba(12, 168, 240, 0.86) 100%);
   transition: height 0.18s ease-out;
   z-index: 0 !important;
 }
@@ -599,29 +627,29 @@ button {
 .pump-svg {
   width: 17px;
   height: 17px;
-  color: #f59e0b;
-  filter: drop-shadow(0 1px 2px rgba(255, 255, 255, 0.7));
+  color: var(--theme-tangerine);
+  filter: drop-shadow(0 1px 2px rgba(255, 255, 255, 0.78));
 }
 
 .pump-label {
-  font-size: 0.58rem;
-  font-weight: 200;
+  font-size: 0.64rem;
+  font-weight: 700;
   font-variant-numeric: tabular-nums;
-  color: var(--text-primary);
+  color: #0e4a7a;
 }
 
 .pump-btn.is-ready {
   cursor: pointer;
   color: #ffffff;
-  border-color: rgba(255, 236, 158, 0.96);
+  border-color: rgba(255, 238, 164, 0.96);
   box-shadow:
-    0 6px 18px rgba(255, 166, 20, 0.5),
+    0 6px 18px rgba(255, 162, 14, 0.55),
     inset 0 1.5px 1px rgba(255, 255, 255, 0.95);
   animation: pump-ready-pulse 1.05s ease-in-out infinite;
 }
 
 .pump-btn.is-ready .pump-fill-bg {
-  background: linear-gradient(180deg, rgba(255, 214, 72, 0.92) 0%, rgba(255, 128, 28, 0.92) 100%);
+  background: linear-gradient(180deg, rgba(255, 212, 56, 0.94) 0%, rgba(255, 118, 16, 0.94) 100%);
 }
 
 .pump-btn.is-ready .pump-svg {
@@ -630,7 +658,7 @@ button {
 }
 
 .pump-btn.is-ready .pump-label {
-  font-weight: 400;
+  font-weight: 800;
   color: #ffffff;
   text-shadow: 0 1px 3px rgba(145, 56, 0, 0.5);
 }
@@ -641,55 +669,55 @@ button {
 
 @keyframes pump-ready-pulse {
   0%, 100% {
-    box-shadow: 0 6px 14px rgba(255, 166, 20, 0.42), inset 0 1.5px 1px rgba(255, 255, 255, 0.92);
+    box-shadow: 0 6px 14px rgba(255, 162, 14, 0.44), inset 0 1.5px 1px rgba(255, 255, 255, 0.92);
   }
   50% {
-    box-shadow: 0 6px 26px rgba(255, 166, 20, 0.85), inset 0 1.5px 1px rgba(255, 255, 255, 1);
+    box-shadow: 0 6px 26px rgba(255, 162, 14, 0.88), inset 0 1.5px 1px rgba(255, 255, 255, 1);
   }
 }
 
-/* Floating Stage Badges (Liquid Glass) */
+/* Floating Stage Badges (Liquid Glass + Sour Gummy) */
 .fps-badge {
   position: absolute;
   top: 9px;
   left: 9px;
-  padding: 3px 9px;
+  padding: 2px 9px;
   border-radius: 999px;
-  background: rgba(255, 255, 255, 0.56);
+  background: rgba(255, 255, 255, 0.62);
   backdrop-filter: blur(12px) saturate(180%);
   -webkit-backdrop-filter: blur(12px) saturate(180%);
-  border: 1px solid rgba(255, 255, 255, 0.78);
-  box-shadow: 0 4px 12px rgba(10, 82, 138, 0.1), inset 0 1px 0 rgba(255, 255, 255, 0.9);
-  font-size: 0.64rem;
-  font-weight: 200;
+  border: 1px solid rgba(255, 255, 255, 0.82);
+  box-shadow: 0 4px 12px rgba(10, 82, 138, 0.1), inset 0 1px 0 rgba(255, 255, 255, 0.92);
+  font-size: 0.68rem;
+  font-weight: 600;
   font-variant-numeric: tabular-nums;
-  color: #0e8f48;
+  color: var(--theme-lime-deep);
   pointer-events: none;
   z-index: 6;
 }
 
 .fps-badge.fps-mid {
-  color: #c97300;
+  color: var(--theme-tangerine-deep);
 }
 
 .fps-badge.fps-low {
-  color: #cc2238;
+  color: var(--theme-coral);
 }
 
 .status-pill {
   position: absolute;
   top: 9px;
   right: 9px;
-  padding: 4px 11px;
+  padding: 4px 12px;
   border-radius: 999px;
-  background: rgba(255, 68, 88, 0.78);
+  background: linear-gradient(135deg, rgba(255, 58, 92, 0.88), rgba(236, 22, 68, 0.86));
   backdrop-filter: blur(14px) saturate(180%);
   -webkit-backdrop-filter: blur(14px) saturate(180%);
-  border: 1px solid rgba(255, 255, 255, 0.82);
-  box-shadow: 0 6px 16px rgba(230, 42, 64, 0.34), inset 0 1px 0 rgba(255, 255, 255, 0.7);
-  font-size: 0.66rem;
-  font-weight: 400;
-  letter-spacing: 0.06em;
+  border: 1px solid rgba(255, 255, 255, 0.86);
+  box-shadow: 0 6px 16px rgba(230, 32, 64, 0.36), inset 0 1px 0 rgba(255, 255, 255, 0.72);
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
   color: #ffffff;
   pointer-events: none;
   opacity: 0;
@@ -704,8 +732,8 @@ button {
 }
 
 .status-pill.is-frozen {
-  background: rgba(16, 180, 232, 0.76);
-  box-shadow: 0 6px 16px rgba(16, 180, 232, 0.32), inset 0 1px 0 rgba(255, 255, 255, 0.8);
+  background: linear-gradient(135deg, rgba(20, 206, 255, 0.86), rgba(6, 150, 228, 0.86));
+  box-shadow: 0 6px 16px rgba(16, 180, 232, 0.34), inset 0 1px 0 rgba(255, 255, 255, 0.82);
 }
 
 /* Diegetic Liquid Glass Water Meter floating directly over the bubbly lagoon */
@@ -717,20 +745,20 @@ button {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 1px;
-  padding: 6px 16px;
+  gap: 0px;
+  padding: 5px 16px 6px;
   border-radius: 999px;
   background: linear-gradient(
     145deg,
-    rgba(255, 255, 255, 0.34) 0%,
-    rgba(8, 72, 128, 0.36) 100%
+    rgba(255, 255, 255, 0.38) 0%,
+    rgba(6, 86, 148, 0.38) 100%
   );
-  border: 1px solid rgba(255, 255, 255, 0.72);
+  border: 1px solid rgba(255, 255, 255, 0.78);
   box-shadow:
     0 8px 22px rgba(4, 62, 110, 0.24),
-    inset 0 1.5px 1px rgba(255, 255, 255, 0.8);
-  backdrop-filter: blur(14px) saturate(180%);
-  -webkit-backdrop-filter: blur(14px) saturate(180%);
+    inset 0 1.5px 1px rgba(255, 255, 255, 0.84);
+  backdrop-filter: blur(14px) saturate(185%);
+  -webkit-backdrop-filter: blur(14px) saturate(185%);
   pointer-events: none;
   opacity: 0;
   transition: opacity 0.22s ease, border-color 0.2s ease, background-color 0.2s ease;
@@ -742,34 +770,34 @@ button {
 }
 
 .water-depth-val {
-  font-size: 1.08rem;
-  font-weight: 400;
-  letter-spacing: 0.04em;
+  font-size: 1.16rem;
+  font-weight: 800;
+  letter-spacing: 0.03em;
   font-variant-numeric: tabular-nums;
   color: #ffffff;
-  text-shadow: 0 2px 10px rgba(4, 52, 98, 0.55);
-  line-height: 1.08;
+  text-shadow: 0 2px 10px rgba(4, 52, 98, 0.52);
+  line-height: 1.05;
 }
 
 .water-depth-sub {
-  font-size: 0.52rem;
-  font-weight: 200;
-  letter-spacing: 0.16em;
-  color: rgba(242, 252, 255, 0.94);
-  line-height: 1;
+  font-size: 0.56rem;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  color: #d6fbff;
+  line-height: 1.05;
 }
 
 .water-depth-hud.is-warning {
-  background: linear-gradient(145deg, rgba(255, 112, 128, 0.55), rgba(196, 22, 46, 0.58));
-  border-color: rgba(255, 255, 255, 0.92);
+  background: linear-gradient(145deg, rgba(255, 112, 128, 0.58), rgba(206, 20, 48, 0.62));
+  border-color: rgba(255, 255, 255, 0.94);
 }
 
 .water-depth-hud.is-frozen {
-  background: linear-gradient(145deg, rgba(180, 248, 255, 0.45), rgba(12, 134, 186, 0.52));
-  border-color: rgba(255, 255, 255, 0.95);
+  background: linear-gradient(145deg, rgba(180, 248, 255, 0.48), rgba(10, 138, 192, 0.56));
+  border-color: rgba(255, 255, 255, 0.96);
 }
 
-/* Floating Arcade Popups */
+/* Chunky Colorful Sour Gummy Arcade Popups */
 .popup-layer {
   position: absolute;
   inset: 0;
@@ -784,45 +812,58 @@ button {
   top: 40%;
   transform: translate(-50%, 0);
   font-family: var(--font-sans);
-  font-size: 1.2rem;
-  font-weight: 400;
-  letter-spacing: 0.05em;
+  font-size: 1.38rem;
+  font-weight: 800;
+  letter-spacing: 0.03em;
   color: #ffffff;
+  -webkit-text-stroke: 1px rgba(10, 48, 86, 0.45);
   text-shadow:
-    0 2px 0 rgba(11, 43, 71, 0.52),
-    0 6px 18px rgba(11, 43, 71, 0.36);
+    0 3px 0 rgba(10, 48, 86, 0.55),
+    0 8px 18px rgba(10, 48, 86, 0.32);
   white-space: nowrap;
   animation: popup-rise 0.95s cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
 
 .float-popup.popup-valve {
-  font-size: 1.34rem;
-  color: #fff6a8;
+  font-size: 1.48rem;
+  color: #ffe854;
+  text-shadow:
+    0 3px 0 rgba(186, 86, 0, 0.68),
+    0 8px 18px rgba(255, 160, 0, 0.42);
 }
 
 .float-popup.popup-seal {
-  font-size: 1.44rem;
-  color: #9affc4;
+  font-size: 1.58rem;
+  color: #7cffb2;
+  text-shadow:
+    0 3px 0 rgba(6, 118, 56, 0.7),
+    0 8px 20px rgba(22, 219, 101, 0.45);
 }
 
 .float-popup.popup-combo {
-  font-size: 1.5rem;
-  color: #ffb0dc;
+  font-size: 1.66rem;
+  color: #ff7ad4;
+  text-shadow:
+    0 3px 0 rgba(164, 8, 106, 0.72),
+    0 8px 22px rgba(255, 22, 180, 0.48);
 }
 
 .float-popup.popup-alert {
-  font-size: 1.18rem;
-  color: #ff6e7e;
+  font-size: 1.34rem;
+  color: #ff5c6f;
+  text-shadow:
+    0 3px 0 rgba(154, 10, 28, 0.7),
+    0 8px 18px rgba(255, 34, 54, 0.42);
 }
 
 @keyframes popup-rise {
   0% {
     opacity: 0;
-    transform: translate(-50%, 14px) scale(0.75);
+    transform: translate(-50%, 14px) scale(0.7);
   }
   20% {
     opacity: 1;
-    transform: translate(-50%, -8px) scale(1.12);
+    transform: translate(-50%, -8px) scale(1.14);
   }
   100% {
     opacity: 0;
@@ -837,15 +878,15 @@ button {
   transform: translate(-50%, -6px);
   padding: 5px 15px;
   border-radius: 999px;
-  background: rgba(255, 255, 255, 0.76);
+  background: rgba(255, 255, 255, 0.84);
   backdrop-filter: blur(16px) saturate(190%);
   -webkit-backdrop-filter: blur(16px) saturate(190%);
-  border: 1px solid rgba(255, 255, 255, 0.88);
+  border: 1.5px solid rgba(255, 255, 255, 0.92);
   box-shadow: 0 8px 20px rgba(10, 76, 130, 0.16), inset 0 1px 0 #ffffff;
-  font-size: 0.78rem;
-  font-weight: 400;
-  letter-spacing: 0.03em;
-  color: var(--text-primary);
+  font-size: 0.82rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  color: var(--theme-cyan-deep);
   pointer-events: none;
   opacity: 0;
   transition: opacity 0.2s ease, transform 0.2s ease;
@@ -859,11 +900,11 @@ button {
 }
 
 .event-banner.is-highlight {
-  color: #0872b8;
-  border-color: rgba(84, 214, 255, 0.9);
+  color: var(--theme-pink-deep);
+  border-color: rgba(255, 168, 224, 0.92);
 }
 
-/* Liquid Glass Overlays (animated 3D world softly breathes behind them!) */
+/* Liquid Glass Overlays with Colorful Candy Lagoon Typography */
 .overlay-card {
   position: absolute;
   inset: 0;
@@ -872,7 +913,7 @@ button {
   justify-content: center;
   padding: 14px;
   text-align: center;
-  background: rgba(190, 236, 255, 0.22);
+  background: rgba(186, 234, 255, 0.22);
   backdrop-filter: blur(6px);
   -webkit-backdrop-filter: blur(6px);
   opacity: 0;
@@ -888,37 +929,37 @@ button {
 
 .overlay-glass-panel {
   width: 100%;
-  max-width: 288px;
+  max-width: 292px;
   padding: 20px 16px 18px;
   border-radius: 26px;
   background: var(--glass-bg-strong);
   backdrop-filter: blur(24px) saturate(195%);
   -webkit-backdrop-filter: blur(24px) saturate(195%);
-  border: 1.5px solid rgba(255, 255, 255, 0.88);
+  border: 1.5px solid rgba(255, 255, 255, 0.9);
   box-shadow:
-    0 20px 44px rgba(8, 76, 134, 0.2),
+    0 20px 44px rgba(8, 76, 134, 0.22),
     inset 0 2px 1px rgba(255, 255, 255, 0.96),
     inset 0 -2px 6px rgba(16, 128, 198, 0.1);
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 12px;
+  gap: 11px;
 }
 
 .menu-logo-blocks {
   display: flex;
   gap: 8px;
-  margin-bottom: -2px;
+  margin-bottom: -4px;
 }
 
 .logo-cube {
   width: 23px;
   height: 23px;
   border-radius: 8px;
-  border: 1px solid rgba(255, 255, 255, 0.72);
+  border: 1px solid rgba(255, 255, 255, 0.78);
   box-shadow:
-    0 6px 12px rgba(10, 74, 128, 0.18),
-    inset 0 2px 1px rgba(255, 255, 255, 0.75);
+    0 6px 12px rgba(10, 74, 128, 0.2),
+    inset 0 2px 1px rgba(255, 255, 255, 0.8);
   animation: cube-float 2.6s ease-in-out infinite;
 }
 
@@ -931,37 +972,90 @@ button {
   50% { transform: translateY(-4px); }
 }
 
-.c-cyan { background: linear-gradient(135deg, #62ecff, #0ca6cc); }
-.c-mango { background: linear-gradient(135deg, #ffe066, #eb9800); }
-.c-pink { background: linear-gradient(135deg, #ff85c0, #cc297a); }
-.c-lime { background: linear-gradient(135deg, #74f2a4, #17a850); }
+.c-cyan { background: linear-gradient(135deg, #6cf4ff, #0098d8); }
+.c-mango { background: linear-gradient(135deg, #ffe866, #f09400); }
+.c-pink { background: linear-gradient(135deg, #ff78d4, #cf0c88); }
+.c-lime { background: linear-gradient(135deg, #74ffa8, #0ca64e); }
 
 .stars-row {
-  font-size: 2rem;
-  letter-spacing: 0.18em;
-  color: #ffa800;
-  text-shadow: 0 3px 10px rgba(255, 168, 0, 0.35);
+  font-size: 2.1rem;
+  letter-spacing: 0.16em;
+  color: var(--theme-mango);
+  text-shadow: 0 3px 10px rgba(255, 168, 0, 0.42);
 }
 
 .overlay-title {
-  font-size: 1.66rem;
-  font-weight: 400;
-  letter-spacing: 0.14em;
+  font-size: 1.9rem;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  line-height: 1.08;
   color: var(--text-primary);
 }
 
+/* Multi-color Candy Lagoon ELEMENTA logo letters */
+.brand-word {
+  display: inline-flex;
+  gap: 1.5px;
+  font-size: 2.15rem;
+  letter-spacing: 0.02em;
+  filter: drop-shadow(0 3px 6px rgba(10, 74, 134, 0.2));
+}
+
+.brand-word span {
+  display: inline-block;
+  -webkit-text-stroke: 1.2px rgba(255, 255, 255, 0.85);
+  paint-order: stroke fill;
+}
+
+.l-cyan { color: #00a8e8; }
+.l-mango { color: #f59e0b; }
+.l-pink { color: #ef169e; }
+.l-lime { color: #10b856; }
+.l-sapphire { color: #2454f5; }
+.l-coral { color: #f5223c; }
+.l-tangerine { color: #f96d0a; }
+
+/* Thematic gradient headings for all overlays */
+.title-victory {
+  background: linear-gradient(135deg, #0eb85c 0%, #06a4e8 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.title-pause {
+  background: linear-gradient(135deg, #06a8eb 0%, #2454f5 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.title-help {
+  background: linear-gradient(135deg, #ef169e 0%, #f96d0a 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.title-danger {
+  background: linear-gradient(135deg, #ff2236 0%, #e01288 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
 .overlay-subtitle {
-  font-size: 0.82rem;
-  font-weight: 200;
-  line-height: 1.45;
+  font-size: 0.88rem;
+  font-weight: 500;
+  line-height: 1.38;
   color: var(--text-secondary);
-  max-width: 248px;
+  max-width: 254px;
 }
 
 .overlay-subtitle strong {
-  font-weight: 400;
+  font-weight: 800;
   font-variant-numeric: tabular-nums;
-  color: #d95d0b;
+  color: var(--theme-tangerine-deep);
 }
 
 .rule-mini-list {
@@ -973,45 +1067,50 @@ button {
   text-align: left;
   padding: 11px 12px;
   border-radius: var(--radius-md);
-  background: rgba(255, 255, 255, 0.56);
-  border: 1px solid rgba(255, 255, 255, 0.82);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.92);
+  background: rgba(255, 255, 255, 0.64);
+  border: 1px solid rgba(255, 255, 255, 0.88);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.94);
 }
 
 .rule-mini-list li {
   display: flex;
   align-items: flex-start;
   gap: 8px;
-  font-size: 0.74rem;
-  font-weight: 200;
-  line-height: 1.42;
+  font-size: 0.78rem;
+  font-weight: 500;
+  line-height: 1.36;
   color: var(--text-secondary);
 }
 
 .rule-mini-list strong {
-  font-weight: 400;
+  font-weight: 700;
   color: var(--text-primary);
 }
 
+.rule-aqua strong { color: var(--theme-cyan-deep); }
+.rule-mango strong { color: var(--theme-tangerine-deep); }
+.rule-berry strong { color: var(--theme-pink-deep); }
+.rule-lime strong { color: var(--theme-lime-deep); }
+
 .swatch {
-  width: 12px;
-  height: 12px;
+  width: 13px;
+  height: 13px;
   border-radius: 4px;
   flex-shrink: 0;
   margin-top: 3px;
-  border: 1px solid rgba(255, 255, 255, 0.7);
-  box-shadow: 0 2px 5px rgba(0, 0, 0, 0.12);
+  border: 1px solid rgba(255, 255, 255, 0.75);
+  box-shadow: 0 2px 5px rgba(0, 0, 0, 0.14);
 }
 
-.swatch-water { background: linear-gradient(135deg, #4ce2ff, #0ea5e9); }
-.swatch-mango { background: linear-gradient(135deg, #ffe066, #ff9900); }
-.swatch-pink { background: linear-gradient(135deg, #ff85c0, #e84797); }
-.swatch-lime { background: linear-gradient(135deg, #74f2a4, #26cf68); }
+.swatch-water { background: linear-gradient(135deg, #4ceeff, #0098e6); }
+.swatch-mango { background: linear-gradient(135deg, #ffe466, #ff8800); }
+.swatch-pink { background: linear-gradient(135deg, #ff78d4, #e61096); }
+.swatch-lime { background: linear-gradient(135deg, #74ffa8, #12b858); }
 
 .gesture-hint {
-  font-size: 0.68rem;
-  font-weight: 200;
-  line-height: 1.45;
+  font-size: 0.72rem;
+  font-weight: 500;
+  line-height: 1.4;
   color: var(--text-muted);
 }
 
@@ -1020,7 +1119,7 @@ button {
   flex-direction: column;
   gap: 9px;
   width: 100%;
-  max-width: 215px;
+  max-width: 218px;
 }
 
 .summary-grid {
@@ -1031,38 +1130,43 @@ button {
 }
 
 .summary-item {
-  background: rgba(255, 255, 255, 0.58);
-  border: 1px solid rgba(255, 255, 255, 0.85);
+  background: rgba(255, 255, 255, 0.66);
+  border: 1px solid rgba(255, 255, 255, 0.88);
   border-radius: var(--radius-md);
-  padding: 9px 8px;
+  padding: 8px 8px;
   box-shadow: inset 0 1px 0 #ffffff;
 }
 
 .summary-item dt {
-  font-size: 0.62rem;
-  font-weight: 200;
-  letter-spacing: 0.08em;
+  font-size: 0.66rem;
+  font-weight: 600;
+  letter-spacing: 0.05em;
   text-transform: uppercase;
   color: var(--text-muted);
-  margin-bottom: 3px;
+  margin-bottom: 2px;
 }
 
 .summary-item dd {
-  font-size: 1.16rem;
-  font-weight: 400;
+  font-size: 1.24rem;
+  font-weight: 800;
   font-variant-numeric: tabular-nums;
   color: var(--text-primary);
 }
+
+.item-mango dd { color: var(--theme-tangerine-deep); }
+.item-aqua dd { color: var(--theme-cyan-deep); }
+.item-berry dd { color: var(--theme-pink-deep); }
+.item-lime dd { color: var(--theme-lime-deep); }
 
 /* Liquid Glass Action Buttons */
 .btn {
   appearance: none;
   border-radius: 999px;
-  padding: 13px 26px;
+  padding: 12px 28px;
   font-family: var(--font-sans);
-  font-size: 0.98rem;
-  font-weight: 400;
-  letter-spacing: 0.05em;
+  font-size: 1.08rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
   cursor: pointer;
 }
 
@@ -1077,26 +1181,26 @@ button {
 .btn-primary {
   background: linear-gradient(
     145deg,
-    rgba(255, 174, 52, 0.88) 0%,
-    rgba(255, 108, 42, 0.84) 100%
+    rgba(255, 180, 42, 0.92) 0%,
+    rgba(255, 102, 34, 0.9) 100%
   );
   color: #ffffff;
-  min-width: 196px;
-  border-color: rgba(255, 238, 204, 0.92);
+  min-width: 198px;
+  border-color: rgba(255, 240, 200, 0.94);
   box-shadow:
-    0 12px 26px rgba(242, 104, 24, 0.34),
-    inset 0 1.5px 1px rgba(255, 255, 255, 0.9),
-    inset 0 -2px 5px rgba(176, 52, 0, 0.22);
-  text-shadow: 0 1px 3px rgba(145, 48, 0, 0.42);
+    0 12px 26px rgba(242, 104, 24, 0.36),
+    inset 0 1.5px 1px rgba(255, 255, 255, 0.92),
+    inset 0 -2px 5px rgba(176, 52, 0, 0.24);
+  text-shadow: 0 1px 3px rgba(145, 48, 0, 0.44);
 }
 
 .btn-secondary {
   background: linear-gradient(
     145deg,
-    rgba(255, 255, 255, 0.72) 0%,
-    rgba(226, 245, 255, 0.5) 100%
+    rgba(255, 255, 255, 0.76) 0%,
+    rgba(226, 245, 255, 0.54) 100%
   );
-  color: var(--text-primary);
+  color: var(--theme-cyan-deep);
 }
 
 /* Redesigned Modern Mobile Liquid Glass 2-Thumb Control Dock */
@@ -1125,16 +1229,16 @@ button {
   appearance: none;
   background: linear-gradient(
     155deg,
-    rgba(255, 255, 255, 0.72) 0%,
-    rgba(232, 248, 255, 0.44) 55%,
-    rgba(218, 242, 255, 0.58) 100%
+    rgba(255, 255, 255, 0.74) 0%,
+    rgba(232, 248, 255, 0.46) 55%,
+    rgba(218, 242, 255, 0.6) 100%
   );
-  color: var(--text-primary);
+  color: #0968ad;
   border-radius: 20px;
   height: 52px;
   font-family: var(--font-sans);
-  font-size: 1rem;
-  font-weight: 400;
+  font-size: 1.05rem;
+  font-weight: 700;
   cursor: pointer;
   display: flex;
   align-items: center;
@@ -1155,9 +1259,9 @@ button {
 }
 
 .touch-btn small {
-  font-size: 0.72rem;
-  font-weight: 200;
-  letter-spacing: 0.12em;
+  font-size: 0.82rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
 }
 
 .touch-btn-soft {
@@ -1165,56 +1269,56 @@ button {
   border-radius: 18px;
   background: linear-gradient(
     155deg,
-    rgba(255, 255, 255, 0.64) 0%,
-    rgba(214, 242, 255, 0.42) 100%
+    rgba(255, 255, 255, 0.68) 0%,
+    rgba(214, 242, 255, 0.46) 100%
   );
-  color: var(--text-secondary);
+  color: var(--theme-cyan-deep);
 }
 
 /* Luminous Aqua Liquid Glass Rotate Capsule */
 .touch-btn-rotate {
   height: 52px;
   border-radius: 20px;
-  border-color: rgba(214, 250, 255, 0.92);
+  border-color: rgba(214, 250, 255, 0.94);
   background: linear-gradient(
     150deg,
-    rgba(56, 218, 255, 0.78) 0%,
-    rgba(12, 162, 238, 0.74) 100%
+    rgba(42, 214, 255, 0.82) 0%,
+    rgba(8, 154, 236, 0.78) 100%
   );
   color: #ffffff;
-  text-shadow: 0 1px 4px rgba(4, 72, 124, 0.36);
+  text-shadow: 0 1px 4px rgba(4, 72, 124, 0.38);
   box-shadow:
-    0 10px 24px rgba(12, 162, 238, 0.32),
+    0 10px 24px rgba(12, 162, 238, 0.34),
     inset 0 1.5px 1px rgba(255, 255, 255, 0.92),
     inset 0 -2px 6px rgba(6, 98, 168, 0.24);
 }
 
 .touch-btn-rotate small {
-  font-weight: 400;
-  letter-spacing: 0.1em;
+  font-weight: 700;
+  letter-spacing: 0.06em;
 }
 
 /* Luminous Sunset Mango-Coral Liquid Glass Hard-Drop Capsule */
 .touch-btn-accent {
   height: 44px;
   border-radius: 18px;
-  border-color: rgba(255, 238, 200, 0.92);
+  border-color: rgba(255, 238, 200, 0.94);
   background: linear-gradient(
     150deg,
-    rgba(255, 188, 66, 0.84) 0%,
-    rgba(255, 114, 42, 0.8) 100%
+    rgba(255, 186, 52, 0.88) 0%,
+    rgba(255, 108, 34, 0.84) 100%
   );
   color: #ffffff;
-  text-shadow: 0 1px 4px rgba(145, 52, 0, 0.36);
+  text-shadow: 0 1px 4px rgba(145, 52, 0, 0.38);
   box-shadow:
-    0 10px 22px rgba(248, 118, 34, 0.32),
+    0 10px 22px rgba(248, 118, 34, 0.34),
     inset 0 1.5px 1px rgba(255, 255, 255, 0.92),
     inset 0 -2px 6px rgba(176, 56, 0, 0.24);
 }
 
 .touch-btn-accent small {
-  font-weight: 400;
-  letter-spacing: 0.1em;
+  font-weight: 700;
+  letter-spacing: 0.06em;
 }
 
 /* Springy Liquid Glass Thumb Press Feedback */

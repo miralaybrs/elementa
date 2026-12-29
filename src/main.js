@@ -832,6 +832,7 @@ class ElementaGame {
 
     if (!this.nextPiece) {
       this.dom.nextMeta.textContent = '—';
+      this.dom.nextMeta.style.color = '';
       if (this.dom.nextCard) this.dom.nextCard.classList.remove('is-charged');
       return;
     }
@@ -839,6 +840,7 @@ class ElementaGame {
     const meta = BLOCK_COLORS[this.nextPiece.colorKey] ?? BLOCK_COLORS.I;
     const charged = this.nextPiece.charged;
     this.dom.nextMeta.textContent = charged ? '★ 2x' : meta.label;
+    this.dom.nextMeta.style.color = charged ? '#c96a00' : meta.dark;
     if (this.dom.nextCard) this.dom.nextCard.classList.toggle('is-charged', charged);
 
     const cells = this.nextPiece.getCells(0, 0);

@@ -19,7 +19,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
-      href="https://fonts.googleapis.com/css2?family=Momo+Trust+Sans:wght@200;400&display=swap"
+      href="https://fonts.googleapis.com/css2?family=Sour+Gummy:wght@400;500;600;700;800&display=swap"
       rel="stylesheet"
     />
     <link rel="stylesheet" href="./style.css" />
@@ -51,33 +51,33 @@
               <span id="next-meta" class="next-mini-label">—</span>
             </div>
 
-            <button id="btn-mute" class="icon-btn glass-btn" type="button" aria-label="Sesi Kapat">
-              <svg class="ico ico-sound-on" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <button id="btn-mute" class="icon-btn icon-aqua glass-btn" type="button" aria-label="Sesi Kapat">
+              <svg class="ico ico-sound-on" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                 <path d="M11 5L6 9H3v6h3l5 4V5z" />
                 <path d="M15.5 8.5a5 5 0 0 1 0 7" />
                 <path d="M18.5 5.5a9 9 0 0 1 0 13" />
               </svg>
-              <svg class="ico ico-sound-off" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <svg class="ico ico-sound-off" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                 <path d="M11 5L6 9H3v6h3l5 4V5z" />
                 <line x1="22" y1="9" x2="16" y2="15" />
                 <line x1="16" y1="9" x2="22" y2="15" />
               </svg>
             </button>
 
-            <button id="btn-help" class="icon-btn glass-btn" type="button" aria-label="Oyun Kuralları">
-              <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <button id="btn-help" class="icon-btn icon-berry glass-btn" type="button" aria-label="Oyun Kuralları">
+              <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                 <circle cx="12" cy="12" r="9" />
                 <path d="M9.5 9.2a2.6 2.6 0 0 1 5 .9c0 1.7-2.5 2.2-2.5 3.6" />
                 <circle cx="12" cy="17.2" r="0.6" fill="currentColor" />
               </svg>
             </button>
 
-            <button id="btn-pause" class="icon-btn glass-btn" type="button" aria-label="Duraklat" disabled>
-              <svg class="ico ico-pause" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <button id="btn-pause" class="icon-btn icon-mango glass-btn" type="button" aria-label="Duraklat" disabled>
+              <svg class="ico ico-pause" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                 <rect x="7" y="5.5" width="3.5" height="13" rx="1.4" />
                 <rect x="13.5" y="5.5" width="3.5" height="13" rx="1.4" />
               </svg>
-              <svg class="ico ico-play" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <svg class="ico ico-play" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                 <polygon points="8 5.5 18.5 12 8 18.5 8 5.5" />
               </svg>
             </button>
@@ -108,21 +108,23 @@
                   <span class="logo-cube c-pink"></span>
                   <span class="logo-cube c-lime"></span>
                 </div>
-                <h1 id="menu-title" class="overlay-title">ELEMENTA</h1>
+                <h1 id="menu-title" class="overlay-title brand-word" aria-label="ELEMENTA">
+                  <span class="l-cyan">E</span><span class="l-mango">L</span><span class="l-pink">E</span><span class="l-lime">M</span><span class="l-sapphire">E</span><span class="l-coral">N</span><span class="l-tangerine">T</span><span class="l-cyan">A</span>
+                </h1>
                 <p class="overlay-subtitle">
                   Su Tahliye · En Yüksek: <strong id="hud-best">0</strong>
                 </p>
 
                 <ul class="rule-mini-list" aria-label="Oyun Kuralları">
-                  <li>
+                  <li class="rule-aqua">
                     <span class="swatch swatch-water" aria-hidden="true"></span>
                     <span><strong>Amaç:</strong> Alttaki suyu <strong>0.0 m</strong>'ye indirip bölümü geç!</span>
                   </li>
-                  <li>
+                  <li class="rule-mango">
                     <span class="swatch swatch-mango" aria-hidden="true"></span>
                     <span><strong>Satır Temizle:</strong> Dalga sayacını sıfırlar ve suyu <strong>-1 / -2 / -3 / -5 kat</strong> çeker.</span>
                   </li>
-                  <li>
+                  <li class="rule-berry">
                     <span class="swatch swatch-pink" aria-hidden="true"></span>
                     <span><strong>★ Yıldızlı Bloklar &amp; ⚡ Pompa:</strong> Pompayı 2 kat hızlı doldurur; basınca suyu <strong>6 sn dondurur!</strong></span>
                   </li>
@@ -136,14 +138,14 @@
             <div id="overlay-levelclear" class="overlay-card" role="dialog" aria-modal="true" aria-labelledby="levelclear-title">
               <div class="overlay-glass-panel">
                 <div id="clear-stars" class="stars-row" aria-label="Yıldız">★★★</div>
-                <h2 id="levelclear-title" class="overlay-title">SU KURUDU!</h2>
+                <h2 id="levelclear-title" class="overlay-title title-victory">SU KURUDU!</h2>
                 <p id="levelclear-sub" class="overlay-subtitle">Seviye 1 başarıyla tahliye edildi!</p>
                 <dl class="summary-grid">
-                  <div class="summary-item">
+                  <div class="summary-item item-mango">
                     <dt>Bölüm Bonusu</dt>
                     <dd id="clear-bonus">+400</dd>
                   </div>
-                  <div class="summary-item">
+                  <div class="summary-item item-aqua">
                     <dt>Sonraki Su</dt>
                     <dd id="clear-next-water">5 KAT</dd>
                   </div>
@@ -154,7 +156,7 @@
 
             <div id="overlay-pause" class="overlay-card" role="dialog" aria-modal="true" aria-labelledby="pause-title">
               <div class="overlay-glass-panel">
-                <h2 id="pause-title" class="overlay-title">DURAKLATILDI</h2>
+                <h2 id="pause-title" class="overlay-title title-pause">DURAKLATILDI</h2>
                 <p class="overlay-subtitle">Kaldığın yerden devam edebilir veya baştan başlayabilirsin.</p>
                 <div class="overlay-actions">
                   <button id="btn-resume" class="btn btn-primary glass-btn" type="button">Devam Et</button>
@@ -165,17 +167,17 @@
 
             <div id="overlay-help" class="overlay-card" role="dialog" aria-modal="true" aria-labelledby="help-title">
               <div class="overlay-glass-panel">
-                <h2 id="help-title" class="overlay-title">NASIL OYNANIR?</h2>
+                <h2 id="help-title" class="overlay-title title-help">NASIL OYNANIR?</h2>
                 <ul class="rule-mini-list">
-                  <li>
+                  <li class="rule-aqua">
                     <span class="swatch swatch-water" aria-hidden="true"></span>
                     <span>Sağdaki <strong>Dalga Sayacı</strong> dolmadan satır temizle; dolarsa alttan <strong>+1 kat su</strong> yükselir!</span>
                   </li>
-                  <li>
+                  <li class="rule-lime">
                     <span class="swatch swatch-lime" aria-hidden="true"></span>
                     <span>Arka arkaya satır temizleyerek <strong>COMBO</strong> katla; çoklu satır tek hamlede <strong>2–5 kat</strong> indirir.</span>
                   </li>
-                  <li>
+                  <li class="rule-mango">
                     <span class="swatch swatch-mango" aria-hidden="true"></span>
                     <span><strong>★ Yıldızlı bloklar</strong> ⚡ Pompayı 2× hızlı doldurur. Dolunca bas, suyu <strong>6 sn dondur + 1 kat boşalt</strong>!</span>
                   </li>
@@ -190,21 +192,21 @@
 
             <div id="overlay-gameover" class="overlay-card" role="dialog" aria-modal="true" aria-labelledby="gameover-title">
               <div class="overlay-glass-panel">
-                <h2 id="gameover-title" class="overlay-title">SU BASTI!</h2>
+                <h2 id="gameover-title" class="overlay-title title-danger">SU BASTI!</h2>
                 <dl class="summary-grid">
-                  <div class="summary-item">
+                  <div class="summary-item item-mango">
                     <dt>Skor</dt>
                     <dd id="final-score">0</dd>
                   </div>
-                  <div class="summary-item">
+                  <div class="summary-item item-berry">
                     <dt>En Yüksek</dt>
                     <dd id="final-best">0</dd>
                   </div>
-                  <div class="summary-item">
+                  <div class="summary-item item-aqua">
                     <dt>Seviye</dt>
                     <dd id="final-level">1</dd>
                   </div>
-                  <div class="summary-item">
+                  <div class="summary-item item-lime">
                     <dt>Satır</dt>
                     <dd id="final-lines">0</dd>
                   </div>
