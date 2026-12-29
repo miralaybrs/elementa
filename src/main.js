@@ -178,8 +178,8 @@ class ElementaGame {
     if (rowW <= 0 || rowH <= 0) return;
 
     const gap = 6;
-    const minSidebarW = 48;
-    const borderPx = 3; // 1.5px border on each side
+    const minSidebarW = 52;
+    const borderPx = 12; // 6px carved stone frame on each side
     const maxCanvasW = Math.max(100, rowW - minSidebarW - gap - borderPx);
     const maxCanvasH = Math.max(200, rowH - borderPx);
 
@@ -801,7 +801,7 @@ class ElementaGame {
     const meta = BLOCK_COLORS[this.nextPiece.colorKey] ?? BLOCK_COLORS.I;
     const charged = this.nextPiece.charged;
     this.dom.nextMeta.textContent = charged ? '★ 2x' : meta.label;
-    this.dom.nextMeta.style.color = charged ? '#c96a00' : meta.dark;
+    this.dom.nextMeta.style.color = charged ? '#fff5b0' : meta.light;
     if (this.dom.nextCard) this.dom.nextCard.classList.toggle('is-charged', charged);
 
     const cells = this.nextPiece.getCells(0, 0);
