@@ -1,63 +1,56 @@
 export const GRID_COLS = 10;
 export const GRID_ROWS = 20;
 
-export const REACTION_DELAY_MS = 400;
-
 export const GAME_STATES = Object.freeze({
   MENU: 'MENU',
   PLAYING: 'PLAYING',
-  REACTION: 'REACTION',
+  LEVEL_CLEAR: 'LEVEL_CLEAR',
   PAUSED: 'PAUSED',
   GAME_OVER: 'GAME_OVER',
 });
 
-export const ELEMENTS = Object.freeze({
-  WOOD: 'WOOD',
-  STONE: 'STONE',
-  FIRE: 'FIRE',
-  WATER: 'WATER',
+export const METALS = Object.freeze({
+  ALUMINUM: 'ALUMINUM',
+  BRONZE: 'BRONZE',
+  IRON: 'IRON',
 });
 
-export const ELEMENT_META = Object.freeze({
-  [ELEMENTS.WOOD]: {
-    id: ELEMENTS.WOOD,
-    label: 'Ahşap',
-    color: 0xb87338,
-    cssColor: '#b87338',
-    highlight: '#d99557',
-    roughness: 0.72,
-    metalness: 0.05,
-    description: 'Sabit durur; ateş değerse yanar.',
+export const METAL_META = Object.freeze({
+  [METALS.ALUMINUM]: {
+    id: METALS.ALUMINUM,
+    label: 'Alüminyum',
+    shortLabel: 'Alüm.',
+    weight: 1.0,
+    color: 0xa6bad0,
+    cssColor: '#a6bad0',
+    highlight: '#d4e4f5',
+    roughness: 0.28,
+    metalness: 0.68,
+    description: 'Hafif metal (1.0 t) — hızlı yerleşir.',
   },
-  [ELEMENTS.STONE]: {
-    id: ELEMENTS.STONE,
-    label: 'Taş',
-    color: 0x7a8594,
-    cssColor: '#7a8594',
-    highlight: '#a0abb8',
-    roughness: 0.82,
-    metalness: 0.14,
-    description: 'Altı boşalınca tekil olarak düşer.',
+  [METALS.BRONZE]: {
+    id: METALS.BRONZE,
+    label: 'Bronz',
+    shortLabel: 'Bronz',
+    weight: 1.6,
+    color: 0xc98542,
+    cssColor: '#c98542',
+    highlight: '#f0b673',
+    roughness: 0.34,
+    metalness: 0.65,
+    description: 'Orta ağırlık (1.6 t) — dengeli baskı.',
   },
-  [ELEMENTS.FIRE]: {
-    id: ELEMENTS.FIRE,
-    label: 'Ateş',
-    color: 0xe84d25,
-    cssColor: '#e84d25',
-    highlight: '#ff7d52',
-    roughness: 0.35,
-    metalness: 0.08,
-    description: 'Komşu ahşabı yakar; suyla buharlaşır.',
-  },
-  [ELEMENTS.WATER]: {
-    id: ELEMENTS.WATER,
-    label: 'Su',
-    color: 0x2698e6,
-    cssColor: '#2698e6',
-    highlight: '#63bffc',
-    roughness: 0.2,
-    metalness: 0.1,
-    description: 'Boşluklara akar; ateşi söndürür.',
+  [METALS.IRON]: {
+    id: METALS.IRON,
+    label: 'Ağır Demir',
+    shortLabel: 'Demir',
+    weight: 2.6,
+    color: 0x68778a,
+    cssColor: '#68778a',
+    highlight: '#92a3b8',
+    roughness: 0.42,
+    metalness: 0.78,
+    description: 'Çok ağır (2.6 t) — suyu frenler, satırda vanayı hızla kapatır.',
   },
 });
 
@@ -97,32 +90,9 @@ export const SHAPES = Object.freeze({
     [1, 1, 1],
     [0, 0, 0],
   ],
-  SINGLE: [
-    [1],
-  ],
-  DOUBLE: [
-    [1, 1],
-    [0, 0],
-  ],
 });
 
-export const CLASSIC_SHAPE_KEYS = Object.freeze(['I', 'O', 'T', 'S', 'Z', 'J', 'L']);
-export const SPECIAL_SHAPE_KEYS = Object.freeze(['SINGLE', 'DOUBLE']);
-export const ALL_SHAPE_KEYS = Object.freeze([...CLASSIC_SHAPE_KEYS, ...SPECIAL_SHAPE_KEYS]);
-
-export const CLASSIC_ELEMENT_WEIGHTS = Object.freeze([
-  { element: ELEMENTS.WOOD, weight: 38 },
-  { element: ELEMENTS.STONE, weight: 34 },
-  { element: ELEMENTS.WATER, weight: 16 },
-  { element: ELEMENTS.FIRE, weight: 12 },
-]);
-
-export const SPECIAL_ELEMENT_WEIGHTS = Object.freeze([
-  { element: ELEMENTS.FIRE, weight: 40 },
-  { element: ELEMENTS.WATER, weight: 40 },
-  { element: ELEMENTS.STONE, weight: 10 },
-  { element: ELEMENTS.WOOD, weight: 10 },
-]);
+export const SHAPE_KEYS = Object.freeze(['I', 'O', 'T', 'S', 'Z', 'J', 'L']);
 
 export const WALL_KICK_OFFSETS = Object.freeze([
   [0, 0],
@@ -136,24 +106,94 @@ export const WALL_KICK_OFFSETS = Object.freeze([
 ]);
 
 export const LINE_CLEAR_SCORES = Object.freeze({
-  1: 100,
-  2: 300,
-  3: 500,
-  4: 800,
+  1: 120,
+  2: 340,
+  3: 620,
+  4: 1000,
 });
 
-export const REACTION_BLOCK_SCORE = 15;
+export const LINE_VALVE_BONUS = Object.freeze({
+  1: 6,
+  2: 20,
+  3: 36,
+  4: 56,
+});
+
 export const SOFT_DROP_SCORE = 1;
 export const HARD_DROP_SCORE = 2;
 
-export const BASE_DROP_INTERVAL_MS = 820;
-export const MIN_DROP_INTERVAL_MS = 110;
-export const LINES_PER_LEVEL = 10;
+export function computeValveReduction(clearedWeight, lineCount) {
+  if (lineCount <= 0) return 0;
+  const bonus = LINE_VALVE_BONUS[lineCount] ?? lineCount * 15;
+  return Math.round(clearedWeight + bonus);
+}
 
-export function getDropIntervalMs(level) {
-  const clampedLevel = Math.max(1, level);
-  return Math.max(
-    MIN_DROP_INTERVAL_MS,
-    Math.round(BASE_DROP_INTERVAL_MS * Math.pow(0.87, clampedLevel - 1))
-  );
+export function getLevelConfig(level) {
+  const lv = Math.max(1, Math.floor(level));
+
+  if (lv === 1) {
+    return {
+      level: 1,
+      startPressure: 50,
+      creepPerSec: 0,
+      startWaterRows: 4.0,
+      parTimeSec: 50,
+      dropIntervalMs: 820,
+      riseScale: 1.0,
+      surgeEnabled: false,
+      surgeIntervalSec: 22,
+      surgeDurationSec: 3.5,
+      surgeBonusBar: 14,
+      metalWeights: [
+        { metal: METALS.IRON, weight: 34 },
+        { metal: METALS.BRONZE, weight: 40 },
+        { metal: METALS.ALUMINUM, weight: 26 },
+      ],
+    };
+  }
+
+  if (lv === 2) {
+    return {
+      level: 2,
+      startPressure: 72,
+      creepPerSec: 0.35,
+      startWaterRows: 4.5,
+      parTimeSec: 60,
+      dropIntervalMs: 720,
+      riseScale: 1.12,
+      surgeEnabled: false,
+      surgeIntervalSec: 22,
+      surgeDurationSec: 3.5,
+      surgeBonusBar: 15,
+      metalWeights: [
+        { metal: METALS.IRON, weight: 28 },
+        { metal: METALS.BRONZE, weight: 40 },
+        { metal: METALS.ALUMINUM, weight: 32 },
+      ],
+    };
+  }
+
+  const extra = lv - 3;
+  const ironWeight = Math.max(18, 24 - extra * 2);
+  const bronzeWeight = Math.max(32, 38 - extra * 2);
+  const aluminumWeight = 100 - ironWeight - bronzeWeight;
+
+  return {
+    level: lv,
+    startPressure: 95 + extra * 25,
+    creepPerSec: Math.min(1.35, 0.55 + extra * 0.2),
+    startWaterRows: Math.min(7.0, 5.0 + extra * 0.5),
+    parTimeSec: 70 + extra * 10,
+    dropIntervalMs: Math.max(240, Math.round(620 * Math.pow(0.88, extra))),
+    riseScale: Math.min(1.65, 1.22 + extra * 0.1),
+    surgeEnabled: true,
+    surgeIntervalSec: Math.max(14, 20 - extra),
+    surgeDurationSec: 3.5,
+    surgeBonusBar: Math.min(24, 15 + extra * 2),
+    metalWeights: [
+      { metal: METALS.IRON, weight: ironWeight },
+      { metal: METALS.BRONZE, weight: bronzeWeight },
+      { metal: METALS.ALUMINUM, weight: aluminumWeight },
+    ],
+  };
 }

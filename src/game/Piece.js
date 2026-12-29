@@ -1,11 +1,10 @@
 import {
-  ALL_SHAPE_KEYS,
-  CLASSIC_ELEMENT_WEIGHTS,
   GRID_COLS,
+  METAL_META,
+  SHAPE_KEYS,
   SHAPES,
-  SPECIAL_ELEMENT_WEIGHTS,
-  SPECIAL_SHAPE_KEYS,
   WALL_KICK_OFFSETS,
+  getLevelConfig,
 } from './constants.js';
 
 function cloneMatrix(matrix) {
@@ -36,40 +35,48 @@ export function rotateMatrixCCW(matrix) {
   return rotated;
 }
 
-function pickWeightedElement(weights, rng = Math.random) {
+function pickWeightedMetal(weights, rng = Math.random) {
   const total = weights.reduce((sum, item) => sum + item.weight, 0);
   let roll = rng() * total;
   for (const item of weights) {
     roll -= item.weight;
     if (roll <= 0) {
-      return item.element;
+      return item.metal;
     }
   }
-  return weights[weights.length - 1].element;
+  return weights[weights.length - 1].metal;
 }
 
 export class Piece {
-  constructor(shapeKey, element, x = null, y = null) {
+  constructor(shapeKey, metal, x = null, y = null) {
     const baseMatrix = SHAPES[shapeKey];
     if (!baseMatrix) {
       throw new Error(`Unknown shape key: ${shapeKey}`);
     }
 
     this.shapeKey = shapeKey;
-    this.element = element;
+    this.metal = metal;
     this.matrix = cloneMatrix(baseMatrix);
     this.x = x ?? Math.floor((GRID_COLS - this.matrix[0].length) / 2);
-    this.y = y ?? this.#getInitialY();
+    this.y = y ?? this.getSpawnYForCeiling(0);
   }
 
-  #getInitialY() {
-    // Align the topmost occupied row of the shape matrix to y = 0 so pieces spawn cleanly at the top.
+  getTopRowOffset() {
     for (let r = 0; r < this.matrix.length; r++) {
       if (this.matrix[r].some((v) => v !== 0)) {
-        return -r;
+        return r;
       }
     }
     return 0;
+  }
+
+  getSpawnYForCeiling(ceilingGridY = 0) {
+    return Math.max(0, Math.ceil(ceilingGridY)) - this.getTopRowOffset();
+  }
+
+  getTotalWeight() {
+    const unit = METAL_META[this.metal]?.weight ?? 1.0;
+    return Math.round(this.getCells().length * unit * 10) / 10;
   }
 
   getCells(offsetX = this.x, offsetY = this.y, matrix = this.matrix) {
@@ -80,7 +87,7 @@ export class Piece {
           cells.push({
             x: offsetX + c,
             y: offsetY + r,
-            element: this.element,
+            metal: this.metal,
           });
         }
       }
@@ -98,7 +105,7 @@ export class Piece {
   }
 
   rotate(grid, direction = 1) {
-    if (this.shapeKey === 'O' || this.shapeKey === 'SINGLE') {
+    if (this.shapeKey === 'O') {
       return true;
     }
 
@@ -135,22 +142,21 @@ export class Piece {
     this.y = ghostY;
     return distance;
   }
-
-  clone() {
-    const copy = new Piece(this.shapeKey, this.element, this.x, this.y);
-    copy.matrix = cloneMatrix(this.matrix);
-    return copy;
-  }
 }
 
 export class PieceBag {
   constructor(rng = Math.random) {
     this.rng = rng;
     this.bag = [];
+    this.level = 1;
+  }
+
+  setLevel(level) {
+    this.level = Math.max(1, Math.floor(level));
   }
 
   #refill() {
-    const nextBag = [...ALL_SHAPE_KEYS];
+    const nextBag = [...SHAPE_KEYS];
     for (let i = nextBag.length - 1; i > 0; i--) {
       const j = Math.floor(this.rng() * (i + 1));
       [nextBag[i], nextBag[j]] = [nextBag[j], nextBag[i]];
@@ -163,15 +169,13 @@ export class PieceBag {
       this.#refill();
     }
     const shapeKey = this.bag.pop();
-    const isSpecial = SPECIAL_SHAPE_KEYS.includes(shapeKey);
-    const element = pickWeightedElement(
-      isSpecial ? SPECIAL_ELEMENT_WEIGHTS : CLASSIC_ELEMENT_WEIGHTS,
-      this.rng
-    );
-    return new Piece(shapeKey, element);
+    const { metalWeights } = getLevelConfig(this.level);
+    const metal = pickWeightedMetal(metalWeights, this.rng);
+    return new Piece(shapeKey, metal);
   }
 
-  reset() {
+  reset(level = 1) {
+    this.level = Math.max(1, Math.floor(level));
     this.bag = [];
   }
 }

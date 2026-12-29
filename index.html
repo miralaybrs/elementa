@@ -8,13 +8,13 @@
     />
     <meta
       name="description"
-      content="Elementa — Ahşap, Taş, Ateş ve Su etkileşimlerine dayalı 9:16 2.5D düşen blok bulmaca oyunu."
+      content="Elementa — Yükselen su basıncına karşı ağır metal bloklarla barajı mühürlediğin 9:16 2.5D bulmaca oyunu."
     />
-    <title>Elementa — 2.5D Elementli Blok Oyunu</title>
+    <title>Elementa — Hidrolik Metal & Basınç</title>
     <link
       rel="icon"
       type="image/svg+xml"
-      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23121922'/%3E%3Crect x='5' y='5' width='10' height='10' rx='2.5' fill='%23b87338'/%3E%3Crect x='17' y='5' width='10' height='10' rx='2.5' fill='%23e84d25'/%3E%3Crect x='5' y='17' width='10' height='10' rx='2.5' fill='%237a8594'/%3E%3Crect x='17' y='17' width='10' height='10' rx='2.5' fill='%232698e6'/%3E%3C/svg%3E"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23121922'/%3E%3Crect x='4' y='19' width='24' height='9' rx='2' fill='%231893e8'/%3E%3Crect x='4' y='15' width='24' height='4' rx='1' fill='%235c697a'/%3E%3Crect x='6' y='5' width='9' height='9' rx='2' fill='%23c98542'/%3E%3Crect x='17' y='5' width='9' height='9' rx='2' fill='%23a6bad0'/%3E%3C/svg%3E"
     />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -26,133 +26,166 @@
   </head>
   <body>
     <main class="viewport-shell">
-      <section class="game-frame" aria-label="Elementa 9:16 Oyun Ekranı">
+      <section class="game-frame" aria-label="Elementa 9:16 Hidrolik Oyun Ekranı">
         <header class="top-hud" aria-label="Oyun Üst Paneli">
           <div class="hud-metrics">
+            <div class="metric metric-level">
+              <span class="metric-label">SVY <span id="hud-level">1</span></span>
+              <strong id="hud-timer" class="metric-value">0:50</strong>
+            </div>
             <div class="metric metric-score">
               <span class="metric-label">SKOR</span>
               <strong id="hud-score" class="metric-value">0</strong>
             </div>
-            <div class="metric">
-              <span class="metric-label">SATIR · SVY</span>
-              <strong class="metric-value">
-                <span id="hud-lines">0</span><span class="metric-sep">/</span><span id="hud-level">1</span>
-              </strong>
-            </div>
           </div>
 
           <div class="hud-right-tools">
-            <div class="next-mini-card" title="Sonraki Parça">
+            <div class="next-mini-card" title="Sonraki Metal Parça">
               <canvas id="next-canvas" width="46" height="46" aria-label="Sonraki Parça"></canvas>
               <span id="next-meta" class="next-mini-label">—</span>
             </div>
 
             <button id="btn-mute" class="icon-btn" type="button" aria-label="Sesi Aç/Kapat">🔊</button>
-            <button id="btn-help" class="icon-btn" type="button" aria-label="Element Kuralları">?</button>
+            <button id="btn-help" class="icon-btn" type="button" aria-label="Oyun Kuralları">?</button>
             <button id="btn-pause" class="icon-btn" type="button" aria-label="Duraklat" disabled>⏸</button>
           </div>
         </header>
 
-        <div id="stage-wrapper" class="stage-wrapper">
-          <div id="canvas-container" class="canvas-container"></div>
+        <div class="play-row">
+          <div id="stage-wrapper" class="stage-wrapper">
+            <div id="canvas-container" class="canvas-container"></div>
 
-          <div id="fps-counter" class="fps-badge" aria-label="FPS">-- FPS</div>
+            <div id="fps-counter" class="fps-badge" aria-label="FPS">-- FPS</div>
 
-          <div id="hud-phase-pill" class="phase-pill" aria-live="polite">
-            <span id="hud-phase">Hazır</span>
-            <span id="hud-chain" class="chain-tag">x1</span>
-          </div>
+            <div id="surge-pill" class="surge-pill" aria-live="polite">BASINÇ DALGASI!</div>
 
-          <div id="event-banner" class="event-banner" aria-live="polite"></div>
-          <div id="popup-layer" class="popup-layer" aria-hidden="true"></div>
+            <div id="event-banner" class="event-banner" aria-live="polite"></div>
+            <div id="popup-layer" class="popup-layer" aria-hidden="true"></div>
 
-          <div id="overlay-menu" class="overlay-card visible" role="dialog" aria-modal="true" aria-labelledby="menu-title">
-            <h1 id="menu-title" class="overlay-title">ELEMENTA</h1>
-            <p class="overlay-subtitle">
-              2.5D Elementli Blok Oyunu · En Yüksek: <strong id="hud-best">0</strong>
-            </p>
+            <div id="overlay-menu" class="overlay-card visible" role="dialog" aria-modal="true" aria-labelledby="menu-title">
+              <h1 id="menu-title" class="overlay-title">ELEMENTA</h1>
+              <p class="overlay-subtitle">
+                Hidrolik Metal &amp; Basınç · En Yüksek: <strong id="hud-best">0</strong>
+              </p>
 
-            <ul class="element-mini-list" aria-label="Element Kuralları">
-              <li>
-                <span class="swatch swatch-wood" aria-hidden="true"></span>
-                <span><strong>Ahşap:</strong> Sabit durur; ateş değerse yanar.</span>
-              </li>
-              <li>
-                <span class="swatch swatch-stone" aria-hidden="true"></span>
-                <span><strong>Taş:</strong> Altı boşalınca tekil olarak düşer.</span>
-              </li>
-              <li>
-                <span class="swatch swatch-fire" aria-hidden="true"></span>
-                <span><strong>Ateş:</strong> Komşu ahşabı yakar; suyla yok olur.</span>
-              </li>
-              <li>
-                <span class="swatch swatch-water" aria-hidden="true"></span>
-                <span><strong>Su:</strong> Boşluklara akar; ateşi söndürür.</span>
-              </li>
-            </ul>
+              <ul class="metal-mini-list" aria-label="Metal ve Basınç Kuralları">
+                <li>
+                  <span class="swatch swatch-iron" aria-hidden="true"></span>
+                  <span><strong>Ağır Demir (2.6t):</strong> Platformu hızla bastırır, vanayı sert kısar.</span>
+                </li>
+                <li>
+                  <span class="swatch swatch-bronze" aria-hidden="true"></span>
+                  <span><strong>Bronz (1.6t):</strong> Dengeli metal ağırlığı.</span>
+                </li>
+                <li>
+                  <span class="swatch swatch-aluminum" aria-hidden="true"></span>
+                  <span><strong>Alüminyum (1.0t):</strong> Hafif metal, hızlı boşluk doldurur.</span>
+                </li>
+                <li>
+                  <span class="swatch swatch-water" aria-hidden="true"></span>
+                  <span><strong>Hedef:</strong> Satır patlatıp <strong>basıncı 0 BAR</strong> yap, suyu tamamen ez!</span>
+                </li>
+              </ul>
 
-            <button id="btn-start" class="btn btn-primary" type="button">Oyuna Başla</button>
-            <p class="gesture-hint">Kaydır: Hareket · Dokun: Döndür · Aşağı Çek: Bırak</p>
-          </div>
+              <button id="btn-start" class="btn btn-primary" type="button">Oyuna Başla</button>
+              <p class="gesture-hint">Kaydır: Hareket · Dokun: Döndür · Aşağı Çek: Bırak</p>
+            </div>
 
-          <div id="overlay-pause" class="overlay-card" role="dialog" aria-modal="true" aria-labelledby="pause-title">
-            <h2 id="pause-title" class="overlay-title">DURAKLATILDI</h2>
-            <p class="overlay-subtitle">Oyuna devam edebilir veya baştan başlayabilirsiniz.</p>
-            <div class="overlay-actions">
-              <button id="btn-resume" class="btn btn-primary" type="button">Devam Et</button>
-              <button id="btn-pause-restart" class="btn btn-secondary" type="button">Yeniden Başlat</button>
+            <div id="overlay-levelclear" class="overlay-card" role="dialog" aria-modal="true" aria-labelledby="levelclear-title">
+              <div id="clear-stars" class="stars-row" aria-label="Yıldız">★★★</div>
+              <h2 id="levelclear-title" class="overlay-title">BASINÇ SIFIRLANDI!</h2>
+              <p id="levelclear-sub" class="overlay-subtitle">Seviye 1 tamamlandı.</p>
+              <dl class="summary-grid">
+                <div class="summary-item">
+                  <dt>Hız Bonusu</dt>
+                  <dd id="clear-bonus">+0</dd>
+                </div>
+                <div class="summary-item">
+                  <dt>Sonraki Basınç</dt>
+                  <dd id="clear-next-bar">72 BAR</dd>
+                </div>
+              </dl>
+              <button id="btn-next-level" class="btn btn-primary" type="button">Sonraki Seviye</button>
+            </div>
+
+            <div id="overlay-pause" class="overlay-card" role="dialog" aria-modal="true" aria-labelledby="pause-title">
+              <h2 id="pause-title" class="overlay-title">DURAKLATILDI</h2>
+              <p class="overlay-subtitle">Oyuna devam edebilir veya baştan başlayabilirsiniz.</p>
+              <div class="overlay-actions">
+                <button id="btn-resume" class="btn btn-primary" type="button">Devam Et</button>
+                <button id="btn-pause-restart" class="btn btn-secondary" type="button">Yeniden Başlat</button>
+              </div>
+            </div>
+
+            <div id="overlay-help" class="overlay-card" role="dialog" aria-modal="true" aria-labelledby="help-title">
+              <h2 id="help-title" class="overlay-title">NASIL OYNANIR?</h2>
+              <ul class="metal-mini-list">
+                <li>
+                  <span class="swatch swatch-water" aria-hidden="true"></span>
+                  <span>Alttaki su basıncı platformu <strong>yukarı iter</strong>; tavana çarparsan kaybedersin.</span>
+                </li>
+                <li>
+                  <span class="swatch swatch-iron" aria-hidden="true"></span>
+                  <span>Metal ağırlığın basıncı geçince platform <strong>aşağı inmeye başlar</strong>.</span>
+                </li>
+                <li>
+                  <span class="swatch swatch-bronze" aria-hidden="true"></span>
+                  <span><strong>Satır yok edince</strong> basınç vanası kısılır (Demir satırlar vanayı 2 kat hızlı kapatır!).</span>
+                </li>
+                <li>
+                  <span class="swatch swatch-aluminum" aria-hidden="true"></span>
+                  <span>Basıncı <strong>0 BAR</strong> yapınca platform en dibe çöküp suyu yok eder ve bölüm geçilir!</span>
+                </li>
+              </ul>
+              <p class="gesture-hint">
+                Dokunmatik: Kaydır / Dokun / Alt Tuşlar<br />
+                Klavye: ← → ↑ ↓ · Space (Bırak) · P (Duraklat)
+              </p>
+              <button id="btn-help-close" class="btn btn-primary" type="button">Tamam</button>
+            </div>
+
+            <div id="overlay-gameover" class="overlay-card" role="dialog" aria-modal="true" aria-labelledby="gameover-title">
+              <h2 id="gameover-title" class="overlay-title">BASINCA YENİLDİN</h2>
+              <dl class="summary-grid">
+                <div class="summary-item">
+                  <dt>Skor</dt>
+                  <dd id="final-score">0</dd>
+                </div>
+                <div class="summary-item">
+                  <dt>En Yüksek</dt>
+                  <dd id="final-best">0</dd>
+                </div>
+                <div class="summary-item">
+                  <dt>Seviye</dt>
+                  <dd id="final-level">1</dd>
+                </div>
+                <div class="summary-item">
+                  <dt>Satır</dt>
+                  <dd id="final-lines">0</dd>
+                </div>
+              </dl>
+              <button id="btn-restart" class="btn btn-primary" type="button">Tekrar Oyna</button>
             </div>
           </div>
 
-          <div id="overlay-help" class="overlay-card" role="dialog" aria-modal="true" aria-labelledby="help-title">
-            <h2 id="help-title" class="overlay-title">KURALLAR</h2>
-            <ul class="element-mini-list">
-              <li>
-                <span class="swatch swatch-wood" aria-hidden="true"></span>
-                <span><strong>Ahşap:</strong> Sabit durur; ateş değerse yanar.</span>
-              </li>
-              <li>
-                <span class="swatch swatch-stone" aria-hidden="true"></span>
-                <span><strong>Taş:</strong> Altında boşluk kalınca aşağı düşer.</span>
-              </li>
-              <li>
-                <span class="swatch swatch-fire" aria-hidden="true"></span>
-                <span><strong>Ateş:</strong> Komşu ahşapları yakar; suyla buharlaşır.</span>
-              </li>
-              <li>
-                <span class="swatch swatch-water" aria-hidden="true"></span>
-                <span><strong>Su:</strong> Boşluklara akar; ateşi söndürür.</span>
-              </li>
-            </ul>
-            <p class="gesture-hint">
-              Dokunmatik: Kaydır / Dokun / Alt Tuşlar<br />
-              Klavye: ← → ↑ ↓ · Space (Bırak) · P (Duraklat)
-            </p>
-            <button id="btn-help-close" class="btn btn-primary" type="button">Tamam</button>
-          </div>
+          <aside id="pressure-gauge" class="pressure-gauge" aria-label="Hidrolik Basınç ve Ağırlık Göstergesi">
+            <div class="gauge-top">
+              <strong id="gauge-bar-val" class="gauge-num">50</strong>
+              <span class="gauge-unit">BAR</span>
+            </div>
 
-          <div id="overlay-gameover" class="overlay-card" role="dialog" aria-modal="true" aria-labelledby="gameover-title">
-            <h2 id="gameover-title" class="overlay-title">OYUN BİTTİ</h2>
-            <dl class="summary-grid">
-              <div class="summary-item">
-                <dt>Skor</dt>
-                <dd id="final-score">0</dd>
-              </div>
-              <div class="summary-item">
-                <dt>En Yüksek</dt>
-                <dd id="final-best">0</dd>
-              </div>
-              <div class="summary-item">
-                <dt>Satır</dt>
-                <dd id="final-lines">0</dd>
-              </div>
-              <div class="summary-item">
-                <dt>Maks. Zincir</dt>
-                <dd id="final-chain">x1</dd>
-              </div>
-            </dl>
-            <button id="btn-restart" class="btn btn-primary" type="button">Tekrar Oyna</button>
-          </div>
+            <div class="gauge-track" aria-hidden="true">
+              <div id="gauge-pressure-fill" class="gauge-pressure-fill" style="height: 100%"></div>
+              <div id="gauge-weight-marker" class="gauge-weight-marker" style="bottom: 0%"></div>
+            </div>
+
+            <div id="gauge-dir" class="gauge-dir dir-up" title="Platform Yönü">▲</div>
+
+            <div class="gauge-bottom">
+              <strong id="gauge-weight-val" class="gauge-weight">0t</strong>
+              <span class="gauge-unit">YÜK</span>
+            </div>
+          </aside>
         </div>
 
         <footer class="touch-controls" aria-label="Oyun Kontrolleri">

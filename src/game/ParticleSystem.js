@@ -27,7 +27,6 @@ export class ParticleSystem {
   constructor(parentGroup) {
     this.positions = new Float32Array(MAX_PARTICLES * 3);
     this.colors = new Float32Array(MAX_PARTICLES * 3);
-
     this.velocities = new Float32Array(MAX_PARTICLES * 3);
     this.gravities = new Float32Array(MAX_PARTICLES);
     this.drags = new Float32Array(MAX_PARTICLES);
@@ -36,13 +35,11 @@ export class ParticleSystem {
     this.baseColors = new Float32Array(MAX_PARTICLES * 3);
     this.active = new Uint8Array(MAX_PARTICLES);
 
-    // Park inactive particles far off-screen
     for (let i = 0; i < MAX_PARTICLES; i++) {
       this.positions[i * 3 + 2] = -999;
     }
 
     this.cursor = 0;
-    this.activeCount = 0;
 
     this.geometry = new THREE.BufferGeometry();
     this.posAttr = new THREE.BufferAttribute(this.positions, 3);
@@ -54,11 +51,11 @@ export class ParticleSystem {
 
     this.texture = createSoftParticleTexture();
     this.material = new THREE.PointsMaterial({
-      size: 0.42,
+      size: 0.4,
       map: this.texture,
       vertexColors: true,
       transparent: true,
-      opacity: 0.92,
+      opacity: 0.94,
       depthWrite: false,
       blending: THREE.AdditiveBlending,
       sizeAttenuation: true,
@@ -68,53 +65,53 @@ export class ParticleSystem {
     this.points.frustumCulled = false;
     parentGroup.add(this.points);
 
-    // Secondary normal-blended layer for dark smoke & stone dust so smoke reads visibly dark/gray
-    this.smokePositions = new Float32Array(MAX_PARTICLES * 3);
-    this.smokeColors = new Float32Array(MAX_PARTICLES * 3);
-    this.smokeVelocities = new Float32Array(MAX_PARTICLES * 3);
-    this.smokeGravities = new Float32Array(MAX_PARTICLES);
-    this.smokeDrags = new Float32Array(MAX_PARTICLES);
-    this.smokeAges = new Float32Array(MAX_PARTICLES);
-    this.smokeLifetimes = new Float32Array(MAX_PARTICLES);
-    this.smokeBaseColors = new Float32Array(MAX_PARTICLES * 3);
-    this.smokeActive = new Uint8Array(MAX_PARTICLES);
-    this.smokeCursor = 0;
+    // Normal-blended layer for pressurized steam jets & water mist
+    this.mistPositions = new Float32Array(MAX_PARTICLES * 3);
+    this.mistColors = new Float32Array(MAX_PARTICLES * 3);
+    this.mistVelocities = new Float32Array(MAX_PARTICLES * 3);
+    this.mistGravities = new Float32Array(MAX_PARTICLES);
+    this.mistDrags = new Float32Array(MAX_PARTICLES);
+    this.mistAges = new Float32Array(MAX_PARTICLES);
+    this.mistLifetimes = new Float32Array(MAX_PARTICLES);
+    this.mistBaseColors = new Float32Array(MAX_PARTICLES * 3);
+    this.mistActive = new Uint8Array(MAX_PARTICLES);
+    this.mistCursor = 0;
 
     for (let i = 0; i < MAX_PARTICLES; i++) {
-      this.smokePositions[i * 3 + 2] = -999;
+      this.mistPositions[i * 3 + 2] = -999;
     }
 
-    this.smokeGeometry = new THREE.BufferGeometry();
-    this.smokePosAttr = new THREE.BufferAttribute(this.smokePositions, 3);
-    this.smokeColAttr = new THREE.BufferAttribute(this.smokeColors, 3);
-    this.smokePosAttr.setUsage(THREE.DynamicDrawUsage);
-    this.smokeColAttr.setUsage(THREE.DynamicDrawUsage);
-    this.smokeGeometry.setAttribute('position', this.smokePosAttr);
-    this.smokeGeometry.setAttribute('color', this.smokeColAttr);
+    this.mistGeometry = new THREE.BufferGeometry();
+    this.mistPosAttr = new THREE.BufferAttribute(this.mistPositions, 3);
+    this.mistColAttr = new THREE.BufferAttribute(this.mistColors, 3);
+    this.mistPosAttr.setUsage(THREE.DynamicDrawUsage);
+    this.mistColAttr.setUsage(THREE.DynamicDrawUsage);
+    this.mistGeometry.setAttribute('position', this.mistPosAttr);
+    this.mistGeometry.setAttribute('color', this.mistColAttr);
 
-    this.smokeMaterial = new THREE.PointsMaterial({
-      size: 0.72,
+    this.mistMaterial = new THREE.PointsMaterial({
+      size: 0.68,
       map: this.texture,
       vertexColors: true,
       transparent: true,
-      opacity: 0.68,
+      opacity: 0.62,
       depthWrite: false,
       blending: THREE.NormalBlending,
       sizeAttenuation: true,
     });
 
-    this.smokePoints = new THREE.Points(this.smokeGeometry, this.smokeMaterial);
-    this.smokePoints.frustumCulled = false;
-    parentGroup.add(this.smokePoints);
+    this.mistPoints = new THREE.Points(this.mistGeometry, this.mistMaterial);
+    this.mistPoints.frustumCulled = false;
+    parentGroup.add(this.mistPoints);
 
     this._tmpColor = new THREE.Color();
   }
 
-  #spawnAdditive(x, y, z, vx, vy, vz, gravity, drag, life, hexColor) {
+  #spawnSpark(x, y, z, vx, vy, vz, gravity, drag, life, hexColor) {
     const idx = this.cursor;
     this.cursor = (this.cursor + 1) % MAX_PARTICLES;
-
     const i3 = idx * 3;
+
     this.positions[i3] = x;
     this.positions[i3 + 1] = y;
     this.positions[i3 + 2] = z;
@@ -138,204 +135,153 @@ export class ParticleSystem {
     this.active[idx] = 1;
   }
 
-  #spawnSmoke(x, y, z, vx, vy, vz, gravity, drag, life, hexColor) {
-    const idx = this.smokeCursor;
-    this.smokeCursor = (this.smokeCursor + 1) % MAX_PARTICLES;
-
+  #spawnMist(x, y, z, vx, vy, vz, gravity, drag, life, hexColor) {
+    const idx = this.mistCursor;
+    this.mistCursor = (this.mistCursor + 1) % MAX_PARTICLES;
     const i3 = idx * 3;
-    this.smokePositions[i3] = x;
-    this.smokePositions[i3 + 1] = y;
-    this.smokePositions[i3 + 2] = z;
 
-    this.smokeVelocities[i3] = vx;
-    this.smokeVelocities[i3 + 1] = vy;
-    this.smokeVelocities[i3 + 2] = vz;
+    this.mistPositions[i3] = x;
+    this.mistPositions[i3 + 1] = y;
+    this.mistPositions[i3 + 2] = z;
+
+    this.mistVelocities[i3] = vx;
+    this.mistVelocities[i3 + 1] = vy;
+    this.mistVelocities[i3 + 2] = vz;
 
     this._tmpColor.setHex(hexColor);
-    this.smokeBaseColors[i3] = this._tmpColor.r;
-    this.smokeBaseColors[i3 + 1] = this._tmpColor.g;
-    this.smokeBaseColors[i3 + 2] = this._tmpColor.b;
-    this.smokeColors[i3] = this._tmpColor.r;
-    this.smokeColors[i3 + 1] = this._tmpColor.g;
-    this.smokeColors[i3 + 2] = this._tmpColor.b;
+    this.mistBaseColors[i3] = this._tmpColor.r;
+    this.mistBaseColors[i3 + 1] = this._tmpColor.g;
+    this.mistBaseColors[i3 + 2] = this._tmpColor.b;
+    this.mistColors[i3] = this._tmpColor.r;
+    this.mistColors[i3 + 1] = this._tmpColor.g;
+    this.mistColors[i3 + 2] = this._tmpColor.b;
 
-    this.smokeGravities[idx] = gravity;
-    this.smokeDrags[idx] = drag;
-    this.smokeAges[idx] = 0;
-    this.smokeLifetimes[idx] = life;
-    this.smokeActive[idx] = 1;
+    this.mistGravities[idx] = gravity;
+    this.mistDrags[idx] = drag;
+    this.mistAges[idx] = 0;
+    this.mistLifetimes[idx] = life;
+    this.mistActive[idx] = 1;
   }
 
-  emitBurn(wx, wy, wz = 0.2) {
-    const flameColors = [0xff4b1f, 0xff8c24, 0xffcf40];
-    for (let i = 0; i < 16; i++) {
-      const angle = Math.random() * Math.PI * 2;
-      const speed = 1.2 + Math.random() * 2.6;
-      this.#spawnAdditive(
+  emitMetalImpact(wx, wy, heavy = false) {
+    const count = heavy ? 10 : 5;
+    for (let i = 0; i < count; i++) {
+      const dir = i % 2 === 0 ? -1 : 1;
+      this.#spawnSpark(
         wx + (Math.random() - 0.5) * 0.65,
-        wy + (Math.random() - 0.5) * 0.65,
-        wz + Math.random() * 0.35,
-        Math.cos(angle) * speed * 0.7,
-        1.4 + Math.random() * 3.1,
-        0.4 + Math.random() * 1.4,
-        1.2, // buoyant upward pull
-        0.95,
-        0.38 + Math.random() * 0.36,
-        flameColors[i % flameColors.length]
-      );
-    }
-
-    // Rising charcoal smoke puffs
-    const smokeColors = [0x4c4846, 0x6b6460, 0x353231];
-    for (let i = 0; i < 10; i++) {
-      this.#spawnSmoke(
-        wx + (Math.random() - 0.5) * 0.6,
-        wy + (Math.random() - 0.3) * 0.5,
-        wz + 0.25 + Math.random() * 0.3,
-        (Math.random() - 0.5) * 1.2,
-        1.1 + Math.random() * 1.8,
-        0.3 + Math.random() * 0.7,
-        0.9,
-        0.96,
-        0.55 + Math.random() * 0.45,
-        smokeColors[i % smokeColors.length]
+        wy - 0.42,
+        0.35,
+        dir * (1.2 + Math.random() * (heavy ? 3.2 : 1.8)),
+        0.6 + Math.random() * (heavy ? 2.2 : 1.2),
+        0.4 + Math.random() * 0.9,
+        -8.5,
+        0.94,
+        0.24 + Math.random() * 0.22,
+        heavy && i % 3 === 0 ? 0xffcb6b : 0xdbe9ff
       );
     }
   }
 
-  emitSteam(wx, wy, wz = 0.25) {
-    const steamColors = [0xdaf3ff, 0xffffff, 0x9fd8f8];
-    for (let i = 0; i < 16; i++) {
+  emitLineClear(wx, wy, hexColor, multiLine = false) {
+    const count = multiLine ? 10 : 6;
+    for (let i = 0; i < count; i++) {
       const angle = Math.random() * Math.PI * 2;
-      const speed = 0.9 + Math.random() * 2.1;
-      this.#spawnSmoke(
-        wx + (Math.random() - 0.5) * 0.55,
-        wy + (Math.random() - 0.5) * 0.55,
-        wz + Math.random() * 0.35,
+      const speed = (multiLine ? 2.5 : 1.8) + Math.random() * 3.0;
+      this.#spawnSpark(
+        wx + (Math.random() - 0.5) * 0.5,
+        wy + (Math.random() - 0.5) * 0.4,
+        0.35,
         Math.cos(angle) * speed,
-        1.2 + Math.random() * 2.2,
-        0.5 + Math.random() * 1.1,
-        1.1,
-        0.94,
-        0.5 + Math.random() * 0.48,
+        Math.sin(angle) * speed + 1.1,
+        1.4 + Math.random() * 2.2,
+        -7.2,
+        0.95,
+        0.34 + Math.random() * 0.28,
+        multiLine && i % 3 === 0 ? 0xffe082 : hexColor
+      );
+    }
+  }
+
+  /**
+   * Pressurized steam & spray venting from both sides of the hydraulic piston when the valve turns down.
+   */
+  emitValveVent(platformY, intensity = 1) {
+    const count = Math.min(44, Math.round(16 * intensity));
+    const steamColors = [0xdaf4ff, 0xffffff, 0x89d6ff];
+    for (let i = 0; i < count; i++) {
+      const side = i % 2 === 0 ? -1 : 1;
+      this.#spawnMist(
+        side * 5.05,
+        platformY - 0.2 + (Math.random() - 0.5) * 0.5,
+        0.45,
+        side * (2.2 + Math.random() * 3.2),
+        1.0 + Math.random() * 2.4,
+        0.6 + Math.random() * 1.1,
+        0.9,
+        0.92,
+        0.42 + Math.random() * 0.42,
         steamColors[i % steamColors.length]
       );
     }
-
-    // Sizzle flash sparks
-    for (let i = 0; i < 8; i++) {
-      const angle = Math.random() * Math.PI * 2;
-      const speed = 1.6 + Math.random() * 2.2;
-      this.#spawnAdditive(
-        wx,
-        wy,
-        wz + 0.2,
-        Math.cos(angle) * speed,
-        Math.sin(angle) * speed + 0.8,
-        0.8 + Math.random() * 1.2,
-        -2.0,
-        0.93,
-        0.22 + Math.random() * 0.2,
-        i % 2 === 0 ? 0xffffff : 0x7fd8ff
-      );
-    }
   }
 
-  emitStoneDust(wx, wy, wz = 0.15) {
-    const dustColors = [0x9aa4b0, 0x76818f, 0xc3cbd4];
-    for (let i = 0; i < 10; i++) {
-      const dir = i % 2 === 0 ? -1 : 1;
-      this.#spawnSmoke(
-        wx + (Math.random() - 0.5) * 0.7,
-        wy - 0.42,
-        wz + Math.random() * 0.25,
-        dir * (0.9 + Math.random() * 2.1),
-        0.4 + Math.random() * 1.1,
-        0.4 + Math.random() * 0.8,
-        -2.2,
-        0.92,
-        0.34 + Math.random() * 0.28,
-        dustColors[i % dustColors.length]
-      );
-    }
-  }
-
-  emitWaterSplash(wx, wy, wz = 0.2) {
-    const splashColors = [0x59c2ff, 0x2698e6, 0xb8e6ff];
-    for (let i = 0; i < 9; i++) {
-      this.#spawnAdditive(
-        wx + (Math.random() - 0.5) * 0.55,
-        wy + (Math.random() - 0.5) * 0.4,
-        wz + Math.random() * 0.25,
-        (Math.random() - 0.5) * 3.0,
-        1.4 + Math.random() * 2.4,
-        0.5 + Math.random() * 1.0,
-        -7.5,
-        0.96,
-        0.28 + Math.random() * 0.24,
-        splashColors[i % splashColors.length]
-      );
-    }
-  }
-
-  emitLineClear(wx, wy, hexColor, isChain = false) {
-    const count = isChain ? 10 : 6;
-    for (let i = 0; i < count; i++) {
-      const angle = Math.random() * Math.PI * 2;
-      const speed = (isChain ? 2.4 : 1.7) + Math.random() * 2.8;
-      this.#spawnAdditive(
-        wx + (Math.random() - 0.5) * 0.5,
-        wy + (Math.random() - 0.5) * 0.4,
-        0.3,
-        Math.cos(angle) * speed,
-        Math.sin(angle) * speed + 1.0,
-        1.4 + Math.random() * 2.2,
-        -6.5,
-        0.95,
-        0.36 + Math.random() * 0.3,
-        isChain && i % 3 === 0 ? 0xffdf7a : hexColor
-      );
-    }
-  }
-
-  emitAmbientEmber(wx, wy) {
-    this.#spawnAdditive(
-      wx + (Math.random() - 0.5) * 0.6,
-      wy + 0.25,
-      0.32,
-      (Math.random() - 0.5) * 0.5,
-      0.9 + Math.random() * 1.2,
-      0.15,
-      0.6,
+  /**
+   * Rising pressurized bubbles inside the water column beneath the platform.
+   */
+  emitWaterBubble(wx, wy, urgent = false) {
+    this.#spawnSpark(
+      wx,
+      wy,
+      0.38,
+      (Math.random() - 0.5) * 0.4,
+      (urgent ? 2.4 : 1.3) + Math.random() * 1.2,
+      0.08,
+      0.5,
       0.98,
-      0.42 + Math.random() * 0.35,
-      Math.random() < 0.5 ? 0xff7a29 : 0xffc84a
+      0.38 + Math.random() * 0.35,
+      urgent ? 0xaef0ff : 0x5cc8ff
     );
   }
 
-  emitAmbientBubble(wx, wy) {
-    this.#spawnAdditive(
-      wx + (Math.random() - 0.5) * 0.6,
-      wy + (Math.random() - 0.5) * 0.5,
-      0.32,
-      (Math.random() - 0.5) * 0.35,
-      0.45 + Math.random() * 0.6,
-      0.12,
-      0.2,
-      0.98,
-      0.35 + Math.random() * 0.3,
-      0x8cd8ff
-    );
+  emitFloorSealBurst() {
+    for (let x = -4.5; x <= 4.5; x += 0.9) {
+      for (let i = 0; i < 6; i++) {
+        this.#spawnMist(
+          x + (Math.random() - 0.5) * 0.6,
+          -9.8,
+          0.45,
+          (Math.random() - 0.5) * 4.5,
+          1.5 + Math.random() * 3.4,
+          0.8 + Math.random() * 1.5,
+          -1.5,
+          0.93,
+          0.55 + Math.random() * 0.45,
+          i % 2 === 0 ? 0xffffff : 0x7be0ff
+        );
+      }
+      this.#spawnSpark(
+        x,
+        -9.7,
+        0.5,
+        (Math.random() - 0.5) * 5.0,
+        2.0 + Math.random() * 4.2,
+        1.5 + Math.random() * 1.8,
+        -9.0,
+        0.94,
+        0.45 + Math.random() * 0.35,
+        0x78f0b2
+      );
+    }
   }
 
   update(dtSec) {
-    let addDirty = false;
-    let smokeDirty = false;
+    let sparkDirty = false;
+    let mistDirty = false;
     const dragPow = Math.max(0.01, dtSec * 60);
 
     for (let i = 0; i < MAX_PARTICLES; i++) {
       if (this.active[i]) {
-        addDirty = true;
+        sparkDirty = true;
         this.ages[i] += dtSec;
         const life = this.lifetimes[i];
         const i3 = i * 3;
@@ -364,63 +310,63 @@ export class ParticleSystem {
         }
       }
 
-      if (this.smokeActive[i]) {
-        smokeDirty = true;
-        this.smokeAges[i] += dtSec;
-        const life = this.smokeLifetimes[i];
+      if (this.mistActive[i]) {
+        mistDirty = true;
+        this.mistAges[i] += dtSec;
+        const life = this.mistLifetimes[i];
         const i3 = i * 3;
 
-        if (this.smokeAges[i] >= life) {
-          this.smokeActive[i] = 0;
-          this.smokePositions[i3 + 2] = -999;
-          this.smokeColors[i3] = 0;
-          this.smokeColors[i3 + 1] = 0;
-          this.smokeColors[i3 + 2] = 0;
+        if (this.mistAges[i] >= life) {
+          this.mistActive[i] = 0;
+          this.mistPositions[i3 + 2] = -999;
+          this.mistColors[i3] = 0;
+          this.mistColors[i3 + 1] = 0;
+          this.mistColors[i3 + 2] = 0;
         } else {
-          const drag = Math.pow(this.smokeDrags[i], dragPow);
-          this.smokeVelocities[i3] *= drag;
-          this.smokeVelocities[i3 + 1] =
-            this.smokeVelocities[i3 + 1] * drag + this.smokeGravities[i] * dtSec;
-          this.smokeVelocities[i3 + 2] *= drag;
+          const drag = Math.pow(this.mistDrags[i], dragPow);
+          this.mistVelocities[i3] *= drag;
+          this.mistVelocities[i3 + 1] =
+            this.mistVelocities[i3 + 1] * drag + this.mistGravities[i] * dtSec;
+          this.mistVelocities[i3 + 2] *= drag;
 
-          this.smokePositions[i3] += this.smokeVelocities[i3] * dtSec;
-          this.smokePositions[i3 + 1] += this.smokeVelocities[i3 + 1] * dtSec;
-          this.smokePositions[i3 + 2] += this.smokeVelocities[i3 + 2] * dtSec;
+          this.mistPositions[i3] += this.mistVelocities[i3] * dtSec;
+          this.mistPositions[i3 + 1] += this.mistVelocities[i3 + 1] * dtSec;
+          this.mistPositions[i3 + 2] += this.mistVelocities[i3 + 2] * dtSec;
 
-          const fade = Math.max(0, 1 - this.smokeAges[i] / life);
-          this.smokeColors[i3] = this.smokeBaseColors[i3] * fade;
-          this.smokeColors[i3 + 1] = this.smokeBaseColors[i3 + 1] * fade;
-          this.smokeColors[i3 + 2] = this.smokeBaseColors[i3 + 2] * fade;
+          const fade = Math.max(0, 1 - this.mistAges[i] / life);
+          this.mistColors[i3] = this.mistBaseColors[i3] * fade;
+          this.mistColors[i3 + 1] = this.mistBaseColors[i3 + 1] * fade;
+          this.mistColors[i3 + 2] = this.mistBaseColors[i3 + 2] * fade;
         }
       }
     }
 
-    if (addDirty) {
+    if (sparkDirty) {
       this.posAttr.needsUpdate = true;
       this.colAttr.needsUpdate = true;
     }
-    if (smokeDirty) {
-      this.smokePosAttr.needsUpdate = true;
-      this.smokeColAttr.needsUpdate = true;
+    if (mistDirty) {
+      this.mistPosAttr.needsUpdate = true;
+      this.mistColAttr.needsUpdate = true;
     }
   }
 
   clear() {
     for (let i = 0; i < MAX_PARTICLES; i++) {
       this.active[i] = 0;
-      this.smokeActive[i] = 0;
+      this.mistActive[i] = 0;
       this.positions[i * 3 + 2] = -999;
-      this.smokePositions[i * 3 + 2] = -999;
+      this.mistPositions[i * 3 + 2] = -999;
     }
     this.posAttr.needsUpdate = true;
-    this.smokePosAttr.needsUpdate = true;
+    this.mistPosAttr.needsUpdate = true;
   }
 
   dispose() {
     this.geometry.dispose();
     this.material.dispose();
-    this.smokeGeometry.dispose();
-    this.smokeMaterial.dispose();
+    this.mistGeometry.dispose();
+    this.mistMaterial.dispose();
     this.texture.dispose();
   }
 }

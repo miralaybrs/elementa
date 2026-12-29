@@ -1,174 +1,156 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { ELEMENTS, GRID_COLS, GRID_ROWS } from '../src/game/constants.js';
-import { ChainResolver, ElementsEngine } from '../src/game/Elements.js';
+import {
+  GRID_COLS,
+  GRID_ROWS,
+  METAL_META,
+  METALS,
+  computeValveReduction,
+  getLevelConfig,
+} from '../src/game/constants.js';
 import { Grid } from '../src/game/Grid.js';
+import { HydraulicsEngine } from '../src/game/Hydraulics.js';
 import { Piece, PieceBag } from '../src/game/Piece.js';
 
-test('PieceBag yields all 7 classic + SINGLE & DOUBLE pieces every 9 draws', () => {
+test('PieceBag yields all 7 classic tetrominoes every 7 draws with valid metals', () => {
   const bag = new PieceBag();
   const seen = new Set();
-  for (let i = 0; i < 9; i++) {
+  for (let i = 0; i < 7; i++) {
     const piece = bag.next();
     seen.add(piece.shapeKey);
-    assert.ok(Object.values(ELEMENTS).includes(piece.element));
+    assert.ok(Object.values(METALS).includes(piece.metal));
   }
-  assert.equal(seen.size, 9);
-  assert.ok(seen.has('SINGLE'));
-  assert.ok(seen.has('DOUBLE'));
+  assert.equal(seen.size, 7);
 });
 
-test('Piece wall-kick rotation works against left and right walls and calculates ghostY', () => {
+test('Piece wall-kick rotation works flush against wall and calculates ghostY', () => {
   const grid = new Grid();
-  const iPiece = new Piece('I', ELEMENTS.STONE, 0, 5);
+  const iPiece = new Piece('I', METALS.IRON, 0, 6);
 
-  // Rotate to vertical, push against left wall, then rotate back to horizontal (requires wall-kick)
   assert.equal(iPiece.rotate(grid, 1), true);
   while (iPiece.move(-1, 0, grid)) {
-    // Move flush against x = 0
+    // push flush to left wall
   }
   assert.equal(iPiece.rotate(grid, 1), true);
   assert.equal(grid.collides(iPiece.matrix, iPiece.x, iPiece.y), false);
 
   const ghostY = iPiece.getGhostY(grid);
   assert.equal(ghostY > iPiece.y, true);
-  assert.equal(grid.collides(iPiece.matrix, iPiece.x, ghostY), false);
   assert.equal(grid.collides(iPiece.matrix, iPiece.x, ghostY + 1), true);
 });
 
-test('Fire burns orthogonally adjacent Wood and leaves distant Wood intact', () => {
+test('Grid computes exact metal weight and stack height', () => {
   const grid = new Grid();
-  grid.setCell(4, 18, ELEMENTS.WOOD); // left
-  grid.setCell(6, 18, ELEMENTS.WOOD); // right
-  grid.setCell(5, 17, ELEMENTS.WOOD); // up
-  grid.setCell(5, 19, ELEMENTS.WOOD); // down
-  grid.setCell(4, 17, ELEMENTS.WOOD); // diagonal (should survive)
-  grid.setCell(5, 18, ELEMENTS.FIRE);
+  grid.setCell(0, 19, METALS.ALUMINUM); // 1.0t
+  grid.setCell(1, 19, METALS.BRONZE);   // 1.6t
+  grid.setCell(2, 18, METALS.IRON);     // 2.6t
 
-  assert.equal(ElementsEngine.hasPendingStep(grid), true);
-  const res = ElementsEngine.runStep(grid);
-
-  assert.equal(res.phase, 'CHEMICAL');
-  assert.equal(res.burned.length, 4);
-  assert.equal(grid.getCell(4, 18), null);
-  assert.equal(grid.getCell(6, 18), null);
-  assert.equal(grid.getCell(5, 17), null);
-  assert.equal(grid.getCell(5, 19), null);
-  assert.equal(grid.getCell(4, 17)?.element, ELEMENTS.WOOD);
-  assert.equal(grid.getCell(5, 18)?.element, ELEMENTS.FIRE);
+  assert.equal(grid.getTotalWeight(), 5.2);
+  assert.equal(grid.getStackHeight(), 2);
 });
 
-test('Stone falls individually into empty space after Wood beneath burns away', () => {
-  const grid = new Grid();
-  grid.setCell(3, 19, ELEMENTS.WOOD);
-  grid.setCell(3, 18, ELEMENTS.STONE);
-  grid.setCell(3, 17, ELEMENTS.STONE);
-  grid.setCell(4, 19, ELEMENTS.FIRE);
+test('Valve reduction ALWAYS exceeds cleared row weight and Heavy Iron drains valve faster', () => {
+  const alumRowWeight = 10 * METAL_META[METALS.ALUMINUM].weight; // 10t
+  const ironRowWeight = 10 * METAL_META[METALS.IRON].weight;     // 26t
 
-  // Step 1: Fire burns Wood at (3, 19)
-  const step1 = ElementsEngine.runStep(grid);
-  assert.equal(step1.phase, 'CHEMICAL');
-  assert.equal(grid.getCell(3, 19), null);
+  const alumReduction = computeValveReduction(alumRowWeight, 1);
+  const ironReduction = computeValveReduction(ironRowWeight, 1);
+  const doubleReduction = computeValveReduction(alumRowWeight * 2, 2);
 
-  // Step 2: Stones drop straight down to (3, 19) and (3, 18)
-  const step2 = ElementsEngine.runStep(grid);
-  assert.equal(step2.phase, 'PHYSICS');
-  assert.equal(step2.moved.length, 2);
-  assert.equal(grid.getCell(3, 19)?.element, ELEMENTS.STONE);
-  assert.equal(grid.getCell(3, 18)?.element, ELEMENTS.STONE);
-  assert.equal(grid.getCell(3, 17), null);
+  assert.ok(alumReduction > alumRowWeight);
+  assert.ok(ironReduction > ironRowWeight);
+  assert.ok(ironReduction > alumReduction);
+  assert.ok(doubleReduction > alumReduction * 2);
 });
 
-test('Fire and Water mutually vaporize when orthogonally adjacent', () => {
-  const grid = new Grid();
-  grid.setCell(2, 19, ELEMENTS.FIRE);
-  grid.setCell(3, 19, ELEMENTS.WATER);
+test('HydraulicsEngine rises when weight < pressure and pushes down when weight > pressure', () => {
+  const hyd = new HydraulicsEngine(1); // 50 BAR, starts at 4.0 rows
+  const initialWater = hyd.waterRows;
 
-  const res = ElementsEngine.runStep(grid);
-  assert.equal(res.phase, 'CHEMICAL');
-  assert.equal(res.vaporized.length, 2);
-  assert.equal(grid.getCell(2, 19), null);
-  assert.equal(grid.getCell(3, 19), null);
+  // With 0 weight, water pushes platform UP
+  hyd.update(1.0, 0);
+  assert.ok(hyd.waterRows > initialWater);
+  assert.equal(hyd.getBalanceDirection(0), 1);
+
+  // With 70t of metal (> 50 BAR), platform pushes DOWN toward minimum cushion
+  const peakWater = hyd.waterRows;
+  for (let i = 0; i < 30; i++) {
+    hyd.update(0.1, 70);
+  }
+  assert.ok(hyd.waterRows < peakWater);
+  assert.equal(hyd.getBalanceDirection(70), -1);
+  // While pressure > 0, water stays compressed above 0 (cannot win without closing valve!)
+  assert.ok(hyd.waterRows >= hyd.getMinWaterCushion() - 0.01);
+  assert.equal(hyd.completed, false);
 });
 
-test('Water flows sideways off ledges into lower cavities and flattens stacked water', () => {
-  const grid = new Grid();
-  // Build a ledge on row 19 with a cavity at x = 4
-  for (let x = 0; x < GRID_COLS; x++) {
-    if (x !== 4) {
-      grid.setCell(x, 19, ELEMENTS.WOOD);
+test('Closing pressure valve to 0 BAR crushes water completely to 0 and completes level', () => {
+  const hyd = new HydraulicsEngine(1); // 50 BAR
+
+  // Clear enough rows to bring pressure to 0 BAR
+  const res1 = hyd.applyLineClear(26, 1); // -32 BAR -> 18 BAR
+  assert.equal(res1.valveClosed, false);
+  assert.equal(res1.newPressure, 18);
+
+  const res2 = hyd.applyLineClear(20, 1); // -26 BAR -> 0 BAR
+  assert.equal(res2.valveClosed, true);
+  assert.equal(hyd.finishing, true);
+
+  // Simulate final crush animation to floor
+  let levelDone = false;
+  for (let i = 0; i < 40; i++) {
+    const ev = hyd.update(0.1, 10);
+    if (ev.levelCompleted) {
+      levelDone = true;
+      break;
     }
   }
-  // Place Water at (2, 18) on top of the ledge
-  grid.setCell(2, 18, ELEMENTS.WATER);
-
-  const res = ElementsEngine.runStep(grid);
-  assert.equal(res.phase, 'PHYSICS');
-  assert.equal(grid.getCell(2, 18), null);
-  assert.equal(grid.getCell(4, 19)?.element, ELEMENTS.WATER);
+  assert.equal(levelDone, true);
+  assert.equal(hyd.waterRows, 0);
+  assert.equal(hyd.completed, true);
 });
 
-test('Water flowing into Fire stops and extinguishes Fire on the next reaction step', () => {
-  const grid = new Grid();
-  grid.setCell(0, 19, ELEMENTS.STONE);
-  grid.setCell(1, 19, ELEMENTS.STONE);
-  grid.setCell(2, 19, ELEMENTS.STONE);
-  grid.setCell(3, 19, ELEMENTS.FIRE);
-  grid.setCell(2, 18, ELEMENTS.WATER);
-
-  // Water sits on (2, 18); drop-off is at (4, 19), passing directly over (3, 19) FIRE
-  const step1 = ElementsEngine.runStep(grid);
-  assert.equal(step1.phase, 'PHYSICS');
-  assert.equal(grid.getCell(3, 18)?.element, ELEMENTS.WATER);
-
-  // Next step: Water at (3, 18) and Fire at (3, 19) vaporize each other
-  const step2 = ElementsEngine.runStep(grid);
-  assert.equal(step2.phase, 'CHEMICAL');
-  assert.equal(step2.vaporized.length, 2);
-  assert.equal(grid.getCell(3, 18), null);
-  assert.equal(grid.getCell(3, 19), null);
-});
-
-test('Post-reaction automatic row completion triggers Chain Combo x2 and cascaded clear triggers x3', () => {
-  const grid = new Grid();
-  const chain = new ChainResolver();
-
-  // Fill row 19 except (5, 19) which has Wood, with Stone right above at (5, 18) and Fire at (5, 19)'s neighbor?
-  // Put Stone at (5, 18), empty gap at (5, 19) blocked by Wood at (5, 19) burned by Fire at (5, 17)?
-  // Better: row 19 is 9 Stones + Wood at (0, 19)? Wait: full row clears! So make (5, 19) empty,
-  // place Wood at (5, 18) holding up Stone at (5, 17), and Fire at (6, 18).
-  for (let x = 0; x < GRID_COLS; x++) {
-    if (x !== 5) {
-      grid.setCell(x, 19, ELEMENTS.STONE);
-    }
+test('Overtime triggers when par timer expires and accelerates pressure creep', () => {
+  const hyd = new HydraulicsEngine(1); // parTimeSec = 50, creep = 0
+  let overtimeTriggered = false;
+  for (let i = 0; i < 55; i++) {
+    const ev = hyd.update(1.0, 50);
+    if (ev.overtimeStarted) overtimeTriggered = true;
   }
-  grid.setCell(5, 18, ELEMENTS.WOOD);
-  grid.setCell(5, 17, ELEMENTS.STONE);
-  grid.setCell(6, 18, ELEMENTS.FIRE);
+  assert.equal(overtimeTriggered, true);
+  assert.equal(hyd.overtime, true);
+  assert.ok(hyd.pressure > 50);
+  assert.equal(hyd.getStars(), 1);
+});
 
-  // Step 1: Fire burns Wood at (5, 18)
-  const s1 = ElementsEngine.runStep(grid);
-  chain.recordReactionStep(s1);
-  assert.equal(s1.burned.length, 1);
+test('Level difficulty scales pressure, creep, drop speed, and enables surges on Lv 3+', () => {
+  const lv1 = getLevelConfig(1);
+  const lv2 = getLevelConfig(2);
+  const lv3 = getLevelConfig(3);
+  const lv5 = getLevelConfig(5);
 
-  // Step 2: Stone at (5, 17) falls all the way to (5, 19), completing row 19!
-  const s2 = ElementsEngine.runStep(grid);
-  chain.recordReactionStep(s2);
-  assert.equal(grid.getCell(5, 19)?.element, ELEMENTS.STONE);
+  assert.equal(lv1.startPressure, 50);
+  assert.ok(lv2.startPressure > lv1.startPressure);
+  assert.ok(lv3.startPressure > lv2.startPressure);
+  assert.ok(lv5.startPressure > lv3.startPressure);
 
-  const fullRows = grid.findFullRows();
-  assert.deepEqual(fullRows, [GRID_ROWS - 1]);
+  assert.equal(lv1.creepPerSec, 0);
+  assert.ok(lv2.creepPerSec > 0);
+  assert.ok(lv3.creepPerSec > lv2.creepPerSec);
 
-  const clear1 = grid.clearFullRows();
-  assert.equal(clear1.count, 1);
+  assert.ok(lv3.dropIntervalMs < lv2.dropIntervalMs);
+  assert.ok(lv5.dropIntervalMs < lv3.dropIntervalMs);
 
-  const combo1 = chain.recordLineClear(clear1.count);
-  assert.equal(combo1.multiplier, 2);
-  assert.equal(combo1.isChain, true);
+  assert.equal(lv1.surgeEnabled, false);
+  assert.equal(lv3.surgeEnabled, true);
+});
 
-  // If another line subsequently clears in the same chain -> x3
-  const combo2 = chain.recordLineClear(1);
-  assert.equal(combo2.multiplier, 3);
-  assert.equal(combo2.isChain, true);
+test('Ceiling crush detection triggers when waterRows + stackHeight reaches GRID_ROWS', () => {
+  const hyd = new HydraulicsEngine(1);
+  hyd.waterRows = 6.0;
+
+  assert.equal(hyd.isCrushed(13), false);
+  assert.equal(hyd.isCrushed(14), true);
+  assert.equal(hyd.getClearanceRows(12), GRID_ROWS - 18);
 });

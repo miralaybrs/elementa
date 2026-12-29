@@ -1,4 +1,4 @@
-import { ELEMENTS, GRID_COLS, GRID_ROWS } from './constants.js';
+import { GRID_COLS, GRID_ROWS, METAL_META } from './constants.js';
 
 export class Grid {
   constructor(cols = GRID_COLS, rows = GRID_ROWS) {
@@ -28,16 +28,16 @@ export class Grid {
     return this.cells[y][x];
   }
 
-  setCell(x, y, element, id = null) {
+  setCell(x, y, metal, id = null) {
     if (!this.inBounds(x, y)) {
       return null;
     }
-    if (!element) {
+    if (!metal) {
       this.cells[y][x] = null;
       return null;
     }
     const cell = {
-      element,
+      metal,
       id: id ?? this.nextCellId++,
     };
     this.cells[y][x] = cell;
@@ -73,22 +73,66 @@ export class Grid {
     return false;
   }
 
-  lockPiece(piece) {
+  lockPiece(piece, ceilingGridY = 0) {
     const lockedCells = [];
     let overflow = false;
 
     for (const cell of piece.getCells()) {
+      if (cell.y < ceilingGridY) {
+        overflow = true;
+      }
       if (cell.y < 0) {
         overflow = true;
         continue;
       }
       if (this.inBounds(cell.x, cell.y)) {
-        const stored = this.setCell(cell.x, cell.y, cell.element);
-        lockedCells.push({ x: cell.x, y: cell.y, element: stored.element, id: stored.id });
+        const stored = this.setCell(cell.x, cell.y, cell.metal);
+        lockedCells.push({
+          x: cell.x,
+          y: cell.y,
+          metal: stored.metal,
+          id: stored.id,
+        });
       }
     }
 
     return { lockedCells, overflow };
+  }
+
+  getRowWeight(y) {
+    if (y < 0 || y >= this.rows) return 0;
+    let sum = 0;
+    for (let x = 0; x < this.cols; x++) {
+      const cell = this.cells[y][x];
+      if (cell) {
+        sum += METAL_META[cell.metal]?.weight ?? 1.0;
+      }
+    }
+    return sum;
+  }
+
+  getTotalWeight() {
+    let total = 0;
+    for (let y = 0; y < this.rows; y++) {
+      for (let x = 0; x < this.cols; x++) {
+        const cell = this.cells[y][x];
+        if (cell) {
+          total += METAL_META[cell.metal]?.weight ?? 1.0;
+        }
+      }
+    }
+    return Math.round(total * 10) / 10;
+  }
+
+  getStackHeight() {
+    for (let y = 0; y < this.rows; y++) {
+      for (let x = 0; x < this.cols; x++) {
+        if (this.cells[y][x] !== null) {
+          return this.rows - y;
+        }
+      }
+    }
+    return 0;
   }
 
   findFullRows() {
@@ -104,7 +148,20 @@ export class Grid {
   clearFullRows() {
     const clearedRows = this.findFullRows();
     if (clearedRows.length === 0) {
-      return { clearedRows: [], count: 0 };
+      return { clearedRows: [], count: 0, clearedWeight: 0, clearedCells: [] };
+    }
+
+    let clearedWeight = 0;
+    const clearedCells = [];
+
+    for (const y of clearedRows) {
+      for (let x = 0; x < this.cols; x++) {
+        const cell = this.cells[y][x];
+        if (cell) {
+          clearedWeight += METAL_META[cell.metal]?.weight ?? 1.0;
+          clearedCells.push({ x, y, metal: cell.metal, id: cell.id });
+        }
+      }
     }
 
     const rowSet = new Set(clearedRows);
@@ -114,62 +171,11 @@ export class Grid {
     );
 
     this.cells = [...emptyRows, ...remaining];
-    return { clearedRows, count: clearedRows.length };
-  }
-
-  findFloatingStones() {
-    const floating = [];
-    for (let y = this.rows - 2; y >= 0; y--) {
-      for (let x = 0; x < this.cols; x++) {
-        const cell = this.cells[y][x];
-        if (cell && cell.element === ELEMENTS.STONE && this.cells[y + 1][x] === null) {
-          floating.push({ x, y, id: cell.id, element: cell.element });
-        }
-      }
-    }
-    return floating;
-  }
-
-  applyStoneGravity() {
-    const moved = [];
-
-    for (let y = this.rows - 2; y >= 0; y--) {
-      for (let x = 0; x < this.cols; x++) {
-        const cell = this.cells[y][x];
-        if (!cell || cell.element !== ELEMENTS.STONE) {
-          continue;
-        }
-
-        let targetY = y;
-        while (targetY + 1 < this.rows && this.cells[targetY + 1][x] === null) {
-          targetY++;
-        }
-
-        if (targetY !== y) {
-          this.cells[targetY][x] = cell;
-          this.cells[y][x] = null;
-          moved.push({
-            id: cell.id,
-            element: ELEMENTS.STONE,
-            from: { x, y },
-            to: { x, y: targetY },
-          });
-        }
-      }
-    }
-
-    return moved;
-  }
-
-  clone() {
-    const copy = new Grid(this.cols, this.rows);
-    copy.nextCellId = this.nextCellId;
-    for (let y = 0; y < this.rows; y++) {
-      for (let x = 0; x < this.cols; x++) {
-        const cell = this.cells[y][x];
-        copy.cells[y][x] = cell ? { ...cell } : null;
-      }
-    }
-    return copy;
+    return {
+      clearedRows,
+      count: clearedRows.length,
+      clearedWeight: Math.round(clearedWeight * 10) / 10,
+      clearedCells,
+    };
   }
 }
