@@ -227,7 +227,7 @@ class ElementaGame {
 
   #updateMuteButton() {
     const muted = this.sound.isMuted();
-    this.dom.btnMute.textContent = muted ? '🔇' : '🔊';
+    this.dom.btnMute.classList.toggle('is-muted', muted);
     this.dom.btnMute.setAttribute('aria-label', muted ? 'Sesi Aç' : 'Sesi Kapat');
   }
 
@@ -635,7 +635,8 @@ class ElementaGame {
 
     const canPause = this.state === GAME_STATES.PLAYING || this.state === GAME_STATES.PAUSED;
     this.dom.btnPause.disabled = !canPause;
-    this.dom.btnPause.textContent = this.state === GAME_STATES.PAUSED ? '▶' : '⏸';
+    this.dom.btnPause.classList.toggle('is-paused', this.state === GAME_STATES.PAUSED);
+    this.dom.btnPause.setAttribute('aria-label', this.state === GAME_STATES.PAUSED ? 'Devam Et' : 'Duraklat');
   }
 
   #updateHud() {

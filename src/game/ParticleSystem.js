@@ -34,6 +34,45 @@ function createSoftParticleTexture() {
   return texture;
 }
 
+function createBubbleSpriteTexture() {
+  const size = 64;
+  const canvas = document.createElement('canvas');
+  canvas.width = size;
+  canvas.height = size;
+  const ctx = canvas.getContext('2d');
+
+  const c = size / 2;
+  const r = size * 0.43;
+
+  // Translucent glossy bubble fill
+  const fillGrad = ctx.createRadialGradient(c - 5, c - 5, 2, c, c, r);
+  fillGrad.addColorStop(0, 'rgba(255, 255, 255, 0.25)');
+  fillGrad.addColorStop(0.68, 'rgba(215, 250, 255, 0.16)');
+  fillGrad.addColorStop(0.9, 'rgba(255, 255, 255, 0.72)');
+  fillGrad.addColorStop(1, 'rgba(255, 255, 255, 0)');
+  ctx.fillStyle = fillGrad;
+  ctx.beginPath();
+  ctx.arc(c, c, r, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Crisp bright rim
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.82)';
+  ctx.lineWidth = 2.4;
+  ctx.beginPath();
+  ctx.arc(c, c, r - 2.5, 0, Math.PI * 2);
+  ctx.stroke();
+
+  // Top-left specular highlight
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.96)';
+  ctx.beginPath();
+  ctx.ellipse(c - 9, c - 10, 6.5, 3.8, -0.55, 0, Math.PI * 2);
+  ctx.fill();
+
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.needsUpdate = true;
+  return texture;
+}
+
 export class ParticleSystem {
   constructor(parentGroup) {
     // Layer 1: Crisp normal-blended vibrant confetti, colored sparks, and splash droplets
@@ -62,6 +101,7 @@ export class ParticleSystem {
     this.geometry.setAttribute('color', this.colAttr);
 
     this.texture = createSoftParticleTexture();
+    this.bubbleTexture = createBubbleSpriteTexture();
     this.material = new THREE.PointsMaterial({
       size: 0.44,
       map: this.texture,
@@ -77,7 +117,7 @@ export class ParticleSystem {
     this.points.frustumCulled = false;
     parentGroup.add(this.points);
 
-    // Layer 2: Soft white foam, steam, and sunlit glints
+    // Layer 2: Glossy water bubbles, sparkling foam, and splash rings
     this.mistPositions = new Float32Array(MAX_PARTICLES * 3);
     this.mistColors = new Float32Array(MAX_PARTICLES * 3);
     this.mistVelocities = new Float32Array(MAX_PARTICLES * 3);
@@ -102,11 +142,11 @@ export class ParticleSystem {
     this.mistGeometry.setAttribute('color', this.mistColAttr);
 
     this.mistMaterial = new THREE.PointsMaterial({
-      size: 0.62,
-      map: this.texture,
+      size: 0.54,
+      map: this.bubbleTexture,
       vertexColors: true,
       transparent: true,
-      opacity: 0.78,
+      opacity: 0.92,
       depthWrite: false,
       blending: THREE.NormalBlending,
       sizeAttenuation: true,
@@ -431,5 +471,6 @@ export class ParticleSystem {
     this.mistGeometry.dispose();
     this.mistMaterial.dispose();
     this.texture.dispose();
+    this.bubbleTexture.dispose();
   }
 }

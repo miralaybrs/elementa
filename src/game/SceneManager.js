@@ -2,9 +2,9 @@ import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { BLOCK_COLORS, GRID_COLS, GRID_ROWS } from './constants.js';
 import {
+  createAnimatedBackdropMaterial,
   createBarrierTexture,
   createBlockMaterials,
-  createChamberBackplateTexture,
   createStudioEnvMap,
   createWaterShaderMaterial,
 } from './Materials.js';
@@ -13,13 +13,13 @@ import { ParticleSystem } from './ParticleSystem.js';
 const BLOCK_POOL_SIZE = GRID_COLS * GRID_ROWS + 16;
 const GHOST_POOL_SIZE = 8;
 const FX_POOL_SIZE = 48;
+const WATER_BUBBLE_COUNT = 44;
 
 export class SceneManager {
   constructor(container) {
     this.container = container;
 
     this.scene = new THREE.Scene();
-    this.scene.background = new THREE.Color(0xcceeff);
 
     this.camera = new THREE.PerspectiveCamera(36, 1, 0.1, 120);
     this.baseCamPos = new THREE.Vector3(0, 0.7, 28);
@@ -27,9 +27,10 @@ export class SceneManager {
 
     this.renderer = new THREE.WebGLRenderer({
       antialias: true,
-      alpha: false,
+      alpha: true,
       powerPreference: 'high-performance',
     });
+    this.renderer.setClearColor(0x000000, 0);
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 1.08;
@@ -97,34 +98,37 @@ export class SceneManager {
   }
 
   #buildBoardFrame() {
-    const backplateGeo = new THREE.BoxGeometry(GRID_COLS + 0.16, GRID_ROWS + 0.16, 0.22);
+    const backplateGeo = new THREE.BoxGeometry(GRID_COLS + 0.18, GRID_ROWS + 0.18, 0.2);
     const backplateMat = new THREE.MeshStandardMaterial({
-      color: 0xd9f2ff,
-      roughness: 0.4,
+      color: 0xc2ecff,
+      roughness: 0.3,
       metalness: 0.05,
     });
     const backplate = new THREE.Mesh(backplateGeo, backplateMat);
     backplate.position.set(0, 0, -0.64);
     this.boardGroup.add(backplate);
 
-    // Single-draw-call sunlit sky-blue chamber grid
-    const gridTex = createChamberBackplateTexture(GRID_COLS, GRID_ROWS);
-    this.ownedTextures.push(gridTex);
-    const gridPlane = new THREE.Mesh(
+    // Living sunlit coastal-aurora animated GLSL backdrop (replaces static checkerboard)
+    this.backdropMat = createAnimatedBackdropMaterial(GRID_COLS, GRID_ROWS);
+    const backdropPlane = new THREE.Mesh(
       new THREE.PlaneGeometry(GRID_COLS, GRID_ROWS),
-      new THREE.MeshBasicMaterial({ map: gridTex })
+      this.backdropMat
     );
-    gridPlane.position.set(0, 0, -0.51);
-    this.boardGroup.add(gridPlane);
+    backdropPlane.position.set(0, 0, -0.51);
+    this.boardGroup.add(backdropPlane);
 
-    // Crisp glossy pearl-white & sky-blue rounded frame rails
-    const frameMat = new THREE.MeshStandardMaterial({
-      color: 0xf4fbff,
-      roughness: 0.24,
-      metalness: 0.12,
+    // Translucent frosted liquid-glass rounded frame rails
+    const frameMat = new THREE.MeshPhysicalMaterial({
+      color: 0xf4fcff,
+      roughness: 0.12,
+      metalness: 0.04,
+      clearcoat: 1.0,
+      clearcoatRoughness: 0.08,
+      transparent: true,
+      opacity: 0.78,
     });
 
-    const railThickness = 0.4;
+    const railThickness = 0.38;
     const railDepth = 1.32;
 
     const sideGeo = new RoundedBoxGeometry(
@@ -132,7 +136,7 @@ export class SceneManager {
       GRID_ROWS + railThickness * 2,
       railDepth,
       2,
-      0.08
+      0.1
     );
     const leftRail = new THREE.Mesh(sideGeo, frameMat);
     leftRail.position.set(-(GRID_COLS / 2 + railThickness / 2), 0, -0.02);
@@ -147,25 +151,25 @@ export class SceneManager {
       railThickness,
       railDepth,
       2,
-      0.08
+      0.1
     );
     const bottomRail = new THREE.Mesh(bottomGeo, frameMat);
     bottomRail.position.set(0, -(GRID_ROWS / 2 + railThickness / 2), -0.02);
     this.boardGroup.add(bottomRail);
 
-    // Crisp sky-blue 1m / 5m depth ruler tick marks along inner walls
+    // Delicate luminous crystal 1m / 5m depth ruler tick marks along inner walls
     const tickMatMinor = new THREE.MeshBasicMaterial({
-      color: 0x5ab2e6,
+      color: 0xffffff,
       transparent: true,
       opacity: 0.52,
     });
     const tickMatMajor = new THREE.MeshBasicMaterial({
-      color: 0x0c7ec4,
+      color: 0x0c88d4,
       transparent: true,
-      opacity: 0.85,
+      opacity: 0.78,
     });
-    const minorGeo = new THREE.BoxGeometry(0.16, 0.04, 0.05);
-    const majorGeo = new THREE.BoxGeometry(0.28, 0.06, 0.05);
+    const minorGeo = new THREE.BoxGeometry(0.16, 0.035, 0.05);
+    const majorGeo = new THREE.BoxGeometry(0.28, 0.055, 0.05);
 
     for (let m = 1; m < GRID_ROWS; m++) {
       const isMajor = m % 5 === 0;
@@ -182,14 +186,18 @@ export class SceneManager {
       this.boardGroup.add(rightTick);
     }
 
-    // Top ceiling bar (sunny sky blue normally, pulsing coral-red in danger!)
-    const topGeo = new RoundedBoxGeometry(GRID_COLS + railThickness * 2, 0.24, 0.78, 2, 0.06);
-    this.topRailMat = new THREE.MeshStandardMaterial({
-      color: 0x4db5f0,
+    // Top ceiling glass rail (luminous sky aqua normally, pulsing coral-rose in danger!)
+    const topGeo = new RoundedBoxGeometry(GRID_COLS + railThickness * 2, 0.24, 0.78, 2, 0.08);
+    this.topRailMat = new THREE.MeshPhysicalMaterial({
+      color: 0x56c8ff,
       emissive: new THREE.Color(0x000000),
       emissiveIntensity: 0,
-      roughness: 0.25,
-      metalness: 0.15,
+      roughness: 0.14,
+      metalness: 0.06,
+      clearcoat: 1.0,
+      clearcoatRoughness: 0.1,
+      transparent: true,
+      opacity: 0.88,
     });
     const topRail = new THREE.Mesh(topGeo, this.topRailMat);
     topRail.position.set(0, GRID_ROWS / 2 + 0.14, 0.02);
@@ -198,11 +206,11 @@ export class SceneManager {
 
   #buildHydraulicsMeshes() {
     // 1. Gleaming chrome hydraulic rods visible through the sunlit crystal water
-    const rodGeo = new THREE.CylinderGeometry(0.17, 0.17, 1, 14);
+    const rodGeo = new THREE.CylinderGeometry(0.16, 0.16, 1, 14);
     const rodMat = new THREE.MeshStandardMaterial({
-      color: 0xeaf6ff,
-      roughness: 0.15,
-      metalness: 0.85,
+      color: 0xeef9ff,
+      roughness: 0.12,
+      metalness: 0.88,
     });
     this.leftRod = new THREE.Mesh(rodGeo, rodMat);
     this.leftRod.position.set(-2.9, -10, -0.22);
@@ -212,44 +220,86 @@ export class SceneManager {
     this.rightRod.position.set(2.9, -10, -0.22);
     this.boardGroup.add(this.rightRod);
 
-    // 2. Custom GLSL Tropical Crystal Lagoon Water Shader
+    // 2. Custom GLSL Tropical Crystal Lagoon Water Shader (with layered underwater bubbles)
     const waterGeo = new THREE.BoxGeometry(GRID_COLS - 0.06, 1, 0.94);
     this.waterMat = createWaterShaderMaterial();
     this.waterMesh = new THREE.Mesh(waterGeo, this.waterMat);
     this.waterMesh.position.set(0, -10, -0.02);
     this.boardGroup.add(this.waterMesh);
 
-    // 3. Cheerful Buoyant Arcade Platform Deck with sunny stripe trim + LED strip
+    // 3. 3D Glossy Instanced Rising Bubbles inside the water column (1 single draw call!)
+    this.waterBubbleGeo = new THREE.SphereGeometry(1, 14, 12);
+    this.waterBubbleMat = new THREE.MeshPhysicalMaterial({
+      color: 0xd8faff,
+      emissive: new THREE.Color(0x88ebff),
+      emissiveIntensity: 0.24,
+      roughness: 0.04,
+      metalness: 0.02,
+      clearcoat: 1.0,
+      clearcoatRoughness: 0.04,
+      transparent: true,
+      opacity: 0.62,
+      depthWrite: false,
+    });
+    this.waterBubbleMesh = new THREE.InstancedMesh(
+      this.waterBubbleGeo,
+      this.waterBubbleMat,
+      WATER_BUBBLE_COUNT
+    );
+    this.waterBubbleMesh.frustumCulled = false;
+    this.waterBubbleMesh.renderOrder = 3;
+    this.boardGroup.add(this.waterBubbleMesh);
+
+    this._bubbleDummy = new THREE.Object3D();
+    this.waterBubbles = [];
+    for (let i = 0; i < WATER_BUBBLE_COUNT; i++) {
+      this.waterBubbles.push({
+        baseX: (Math.random() - 0.5) * (GRID_COLS - 0.9),
+        yFrac: Math.random(),
+        z: 0.14 + Math.random() * 0.34,
+        radius: 0.065 + Math.pow(Math.random(), 1.8) * 0.16,
+        speed: 0.22 + Math.random() * 0.36,
+        wobblePhase: Math.random() * Math.PI * 2,
+        wobbleFreq: 2.2 + Math.random() * 2.4,
+        wobbleAmp: 0.08 + Math.random() * 0.16,
+      });
+    }
+
+    // 4. Sleek Pearl-Glass & Sunlit Stripe Floating Platform Deck + glowing LED bar
     this.pistonGroup = new THREE.Group();
     const barrierTex = createBarrierTexture();
     this.ownedTextures.push(barrierTex);
 
-    const slabGeo = new RoundedBoxGeometry(GRID_COLS - 0.02, 0.44, 1.2, 2, 0.08);
-    const slabMat = new THREE.MeshStandardMaterial({
+    const slabGeo = new RoundedBoxGeometry(GRID_COLS - 0.02, 0.44, 1.2, 2, 0.09);
+    const slabMat = new THREE.MeshPhysicalMaterial({
       map: barrierTex,
-      roughness: 0.24,
-      metalness: 0.14,
+      roughness: 0.16,
+      metalness: 0.1,
+      clearcoat: 0.85,
+      clearcoatRoughness: 0.1,
     });
     const slab = new THREE.Mesh(slabGeo, slabMat);
     this.pistonGroup.add(slab);
 
-    const stripGeo = new THREE.BoxGeometry(GRID_COLS - 0.55, 0.11, 0.08);
+    const stripGeo = new THREE.BoxGeometry(GRID_COLS - 0.55, 0.1, 0.08);
     this.pistonStripMat = new THREE.MeshStandardMaterial({
-      color: 0x0ea5e9,
-      emissive: new THREE.Color(0x0ea5e9),
-      emissiveIntensity: 0.65,
-      roughness: 0.18,
+      color: 0x16c2f5,
+      emissive: new THREE.Color(0x16c2f5),
+      emissiveIntensity: 0.72,
+      roughness: 0.14,
     });
     const strip = new THREE.Mesh(stripGeo, this.pistonStripMat);
     strip.position.set(0, 0.06, 0.58);
     this.pistonGroup.add(strip);
 
-    // Glossy turquoise side guide caps
-    const collarGeo = new RoundedBoxGeometry(0.32, 0.58, 1.28, 2, 0.07);
-    const collarMat = new THREE.MeshStandardMaterial({
-      color: 0x26aef2,
-      roughness: 0.22,
-      metalness: 0.18,
+    // Glossy crystal-aqua side guide collars
+    const collarGeo = new RoundedBoxGeometry(0.32, 0.58, 1.28, 2, 0.09);
+    const collarMat = new THREE.MeshPhysicalMaterial({
+      color: 0x32c4ff,
+      roughness: 0.14,
+      metalness: 0.12,
+      clearcoat: 1.0,
+      clearcoatRoughness: 0.08,
     });
     const leftCollar = new THREE.Mesh(collarGeo, collarMat);
     leftCollar.position.set(-(GRID_COLS / 2 - 0.04), 0, 0);
@@ -518,6 +568,11 @@ export class SceneManager {
     this.frozenLerp += ((isFrozen ? 1 : 0) - this.frozenLerp) * stateBlend;
     this.urgencyLerp += ((isWarning ? 1 : 0) - this.urgencyLerp) * stateBlend;
 
+    // Animate the living sunlit coastal backdrop
+    this.backdropMat.uniforms.uTime.value = elapsedSec;
+    this.backdropMat.uniforms.uUrgency.value = this.urgencyLerp;
+    this.backdropMat.uniforms.uFrozen.value = this.frozenLerp;
+
     // 0. Camera screen shake
     if (this.shakeIntensity > 0.002) {
       const ox = (Math.random() - 0.5) * 2 * this.shakeIntensity;
@@ -536,12 +591,12 @@ export class SceneManager {
       this.topRailMat.emissive.setHex(0xff384c);
       this.topRailMat.emissiveIntensity = 0.35 + pulse * 0.65;
     } else {
-      this.topRailMat.color.setHex(0x4db5f0);
+      this.topRailMat.color.setHex(0x56c8ff);
       this.topRailMat.emissive.setHex(0x000000);
       this.topRailMat.emissiveIntensity = 0;
     }
 
-    // 2. Tropical Crystal Lagoon GLSL Water Volume + Chrome Rods
+    // 2. Tropical Crystal Lagoon GLSL Water Volume + 3D Rising Bubbles + Chrome Rods
     const floorY = -GRID_ROWS / 2;
     const platformTopY = floorY + waterRows;
     const pistonHeight = 0.44;
@@ -569,6 +624,49 @@ export class SceneManager {
       this.tankLight.color.setHex(isFrozen ? 0xb8f8ff : isWarning ? 0xff7088 : 0x35d4ff);
       this.tankLight.position.y = floorY + waterColHeight * 0.6;
 
+      // Update 44 3D glossy rising bubbles strictly beneath pistonBottomY
+      const showBubbles = waterColHeight > 0.35;
+      this.waterBubbleMesh.visible = showBubbles;
+      if (showBubbles) {
+        const riseSpeedScale = isFrozen
+          ? 0.03
+          : isWarning
+            ? 2.15
+            : 1.0 + surgeProgress * 0.55;
+        const maxTravel = Math.max(0.15, waterColHeight - 0.24);
+        const dummy = this._bubbleDummy;
+
+        this.waterBubbleMat.color.setHex(isWarning ? 0xffe4ea : 0xe4fcff);
+        this.waterBubbleMat.emissive.setHex(isWarning ? 0xff94a8 : 0x8ef0ff);
+
+        for (let i = 0; i < WATER_BUBBLE_COUNT; i++) {
+          const b = this.waterBubbles[i];
+          b.yFrac += (b.speed * riseSpeedScale * dtSec) / Math.max(1.2, waterColHeight * 0.42);
+          if (b.yFrac >= 1) {
+            b.yFrac -= 1;
+            b.baseX = (Math.random() - 0.5) * (GRID_COLS - 0.9);
+            b.radius = 0.065 + Math.pow(Math.random(), 1.8) * 0.16;
+          }
+
+          const by = floorY + 0.12 + b.yFrac * maxTravel;
+          const clampedY = Math.min(by, pistonBottomY - b.radius - 0.04);
+          const wobble = Math.sin(elapsedSec * b.wobbleFreq + b.wobblePhase) * b.wobbleAmp;
+          const bx = THREE.MathUtils.clamp(b.baseX + wobble, -GRID_COLS / 2 + 0.32, GRID_COLS / 2 - 0.32);
+
+          // Gentle fade-in at bottom & pop-shrink right under the barrier
+          const edgeScale =
+            Math.min(1, b.yFrac * 5.0) * Math.min(1, (1 - b.yFrac) * 6.5);
+          const squish = 1 + 0.09 * Math.sin(elapsedSec * 5.5 + b.wobblePhase);
+          const r = b.radius * edgeScale;
+
+          dummy.position.set(bx, clampedY, b.z);
+          dummy.scale.set(r * squish, r / squish, r);
+          dummy.updateMatrix();
+          this.waterBubbleMesh.setMatrixAt(i, dummy.matrix);
+        }
+        this.waterBubbleMesh.instanceMatrix.needsUpdate = true;
+      }
+
       if (!isFrozen) {
         this.bubbleTimer += dtSec;
         const bubbleInterval = isWarning ? 0.022 : Math.max(0.032, 0.052 - surgeProgress * 0.018);
@@ -592,6 +690,7 @@ export class SceneManager {
       }
     } else {
       this.waterMesh.visible = false;
+      this.waterBubbleMesh.visible = false;
       this.leftRod.visible = false;
       this.rightRod.visible = false;
       this.tankLight.intensity = 0.2;
@@ -742,7 +841,10 @@ export class SceneManager {
     this.particles.dispose();
     this.blockGeometry.dispose();
     this.ghostGeometry.dispose();
+    this.backdropMat.dispose();
     this.waterMat.dispose();
+    this.waterBubbleGeo.dispose();
+    this.waterBubbleMat.dispose();
     this.pistonStripMat.dispose();
     this.topRailMat.dispose();
     if (this.envRenderTarget) this.envRenderTarget.dispose();
