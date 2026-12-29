@@ -125,20 +125,10 @@ export class SceneManager {
   }
 
   #buildBoardFrame() {
-    const backplateGeo = new THREE.BoxGeometry(GRID_COLS + 0.24, GRID_ROWS + 0.24, 0.24);
-    const backplateMat = new THREE.MeshStandardMaterial({
-      color: 0x72ccf8,
-      roughness: 0.35,
-      metalness: 0.08,
-    });
-    const backplate = new THREE.Mesh(backplateGeo, backplateMat);
-    backplate.position.set(0, 0, -0.78);
-    this.boardGroup.add(backplate);
-
-    // Living sunlit coastal-aurora animated GLSL backdrop
+    // Living sunlit coastal-aurora animated GLSL backdrop (the single full-size arena canvas)
     this.backdropMat = createAnimatedBackdropMaterial(GRID_COLS, GRID_ROWS);
     const backdropPlane = new THREE.Mesh(
-      new THREE.PlaneGeometry(GRID_COLS, GRID_ROWS),
+      new THREE.PlaneGeometry(GRID_COLS + 0.08, GRID_ROWS + 0.08),
       this.backdropMat
     );
     backdropPlane.position.set(0, 0, -0.64);
@@ -637,16 +627,17 @@ export class SceneManager {
     this.camera.updateProjectionMatrix();
     this.renderer.setSize(width, height, false);
 
-    // Leave comfortable margin so dynamic 3D parallax camera sway never clips the crystal walls
-    const boardHeight = GRID_ROWS + 2.2;
-    const boardWidth = GRID_COLS + 2.25;
+    // Fill the full play space tightly so the 3D crystal arena IS the entire stage (zero nested-box gaps!)
+    const boardHeight = GRID_ROWS + 0.58;
+    const boardWidth = GRID_COLS + 0.62;
     const vFovRad = THREE.MathUtils.degToRad(this.camera.fov);
     const distForHeight = boardHeight / (2 * Math.tan(vFovRad / 2));
     const hFovRad = 2 * Math.atan(Math.tan(vFovRad / 2) * this.camera.aspect);
     const distForWidth = boardWidth / (2 * Math.tan(hFovRad / 2));
 
-    const zDist = Math.max(distForHeight, distForWidth, 21.5);
-    this.baseCamPos.set(0, 2.25, zDist);
+    const zDist = Math.max(distForHeight, distForWidth, 18.5) + 0.65;
+    this.lookTarget.set(0, -0.12, 0);
+    this.baseCamPos.set(0, 1.55, zDist);
     this.camera.position.copy(this.baseCamPos);
     this.camera.lookAt(this.lookTarget);
   }
@@ -763,11 +754,11 @@ export class SceneManager {
     this.pieceFollowX += (targetFollowX - this.pieceFollowX) * (1 - Math.exp(-4.5 * dtSec));
 
     // Gentle living 3D breathing sway when gyro isn't overriding
-    const idleSwayX = this.usingGyro ? 0 : Math.sin(elapsedSec * 0.62) * 0.92;
-    const idleSwayY = this.usingGyro ? 0 : Math.cos(elapsedSec * 0.45) * 0.28;
+    const idleSwayX = this.usingGyro ? 0 : Math.sin(elapsedSec * 0.62) * 0.52;
+    const idleSwayY = this.usingGyro ? 0 : Math.cos(elapsedSec * 0.45) * 0.2;
 
-    const orbitX = this.parallaxCurrentX * 2.55 + this.pieceFollowX + idleSwayX;
-    const orbitY = this.parallaxCurrentY * 1.15 + idleSwayY;
+    const orbitX = this.parallaxCurrentX * 1.65 + this.pieceFollowX * 0.65 + idleSwayX;
+    const orbitY = this.parallaxCurrentY * 0.85 + idleSwayY;
 
     this.camZoomKick *= Math.exp(-10 * dtSec);
     if (this.camZoomKick < 0.004) this.camZoomKick = 0;
