@@ -34,11 +34,11 @@
             <span class="stat-label">SKOR</span>
             <strong id="hud-score" class="stat-value">0</strong>
           </div>
-          <div class="stat-item">
+          <div class="stat-item stat-desktop-only">
             <span class="stat-label">EN YÜKSEK</span>
             <strong id="hud-best" class="stat-value">0</strong>
           </div>
-          <div class="stat-item">
+          <div class="stat-item stat-desktop-only">
             <span class="stat-label">SEVİYE</span>
             <strong id="hud-level" class="stat-value">1</strong>
           </div>
@@ -47,6 +47,15 @@
             <strong id="hud-lines" class="stat-value">0</strong>
           </div>
         </section>
+
+        <div class="mobile-topbar-tools" aria-label="Mobil Kontroller">
+          <div class="mobile-next-wrap" title="Sonraki Parça">
+            <canvas id="mobile-next-canvas" width="44" height="44" aria-label="Sonraki Parça"></canvas>
+          </div>
+          <button id="btn-mobile-pause" class="mobile-icon-btn" type="button" aria-label="Duraklat" disabled>
+            ⏸
+          </button>
+        </div>
 
         <section class="legend-section" aria-label="Element Kuralları">
           <h2 class="section-heading">ELEMENTLER</h2>

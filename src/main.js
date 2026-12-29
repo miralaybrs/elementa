@@ -54,6 +54,7 @@ class ElementaGame {
       stageWrapper: document.getElementById('stage-wrapper'),
       canvasContainer: document.getElementById('canvas-container'),
       nextCanvas: document.getElementById('next-canvas'),
+      mobileNextCanvas: document.getElementById('mobile-next-canvas'),
       nextMeta: document.getElementById('next-meta'),
       score: document.getElementById('hud-score'),
       best: document.getElementById('hud-best'),
@@ -74,6 +75,7 @@ class ElementaGame {
       btnPauseRestart: document.getElementById('btn-pause-restart'),
       btnRestart: document.getElementById('btn-restart'),
       btnPause: document.getElementById('btn-pause'),
+      btnMobilePause: document.getElementById('btn-mobile-pause'),
       btnResetSide: document.getElementById('btn-reset-side'),
       touchLeft: document.getElementById('touch-left'),
       touchRight: document.getElementById('touch-right'),
@@ -115,19 +117,28 @@ class ElementaGame {
     requestAnimationFrame(this.#loop);
   }
 
+  #bindTouchAction(el, fn) {
+    if (!el) return;
+    el.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      fn();
+    });
+  }
+
   #bindButtons() {
     this.dom.btnStart.addEventListener('click', () => this.startNewGame());
     this.dom.btnResume.addEventListener('click', () => this.togglePause());
     this.dom.btnPauseRestart.addEventListener('click', () => this.startNewGame());
     this.dom.btnRestart.addEventListener('click', () => this.startNewGame());
     this.dom.btnPause.addEventListener('click', () => this.togglePause());
+    this.dom.btnMobilePause.addEventListener('click', () => this.togglePause());
     this.dom.btnResetSide.addEventListener('click', () => this.startNewGame());
 
-    this.dom.touchLeft.addEventListener('click', () => this.tryMove(-1, 0));
-    this.dom.touchRight.addEventListener('click', () => this.tryMove(1, 0));
-    this.dom.touchRotate.addEventListener('click', () => this.tryRotate(1));
-    this.dom.touchDown.addEventListener('click', () => this.trySoftDrop());
-    this.dom.touchDrop.addEventListener('click', () => this.tryHardDrop());
+    this.#bindTouchAction(this.dom.touchLeft, () => this.tryMove(-1, 0));
+    this.#bindTouchAction(this.dom.touchRight, () => this.tryMove(1, 0));
+    this.#bindTouchAction(this.dom.touchRotate, () => this.tryRotate(1));
+    this.#bindTouchAction(this.dom.touchDown, () => this.trySoftDrop());
+    this.#bindTouchAction(this.dom.touchDrop, () => this.tryHardDrop());
   }
 
   #loadBestScore() {
@@ -413,9 +424,11 @@ class ElementaGame {
       this.state === GAME_STATES.PAUSED;
 
     this.dom.btnPause.disabled = !activePlay;
+    this.dom.btnMobilePause.disabled = !activePlay;
     this.dom.btnResetSide.disabled = !activePlay && this.state !== GAME_STATES.GAME_OVER;
     this.dom.btnPause.textContent =
       this.state === GAME_STATES.PAUSED ? 'Devam Et (P)' : 'Duraklat (P)';
+    this.dom.btnMobilePause.textContent = this.state === GAME_STATES.PAUSED ? '▶' : '⏸';
   }
 
   #updateHud() {
@@ -439,20 +452,16 @@ class ElementaGame {
     this.dom.chain.classList.toggle('active', activeChain >= 2);
   }
 
-  #renderNextPreview() {
-    const canvas = this.dom.nextCanvas;
+  #drawPieceToCanvas(canvas, tile, gap, radius) {
+    if (!canvas) return;
     const ctx = canvas.getContext('2d');
     ctx.clearRect(0, 0, canvas.width, canvas.height);
 
     if (!this.nextPiece) {
-      this.dom.nextMeta.textContent = '—';
       return;
     }
 
     const meta = ELEMENT_META[this.nextPiece.element];
-    const shapeLabel = SHAPE_LABELS[this.nextPiece.shapeKey] ?? this.nextPiece.shapeKey;
-    this.dom.nextMeta.textContent = `${shapeLabel} · ${meta.label}`;
-
     const cells = this.nextPiece.getCells(0, 0);
     let minX = Infinity;
     let maxX = -Infinity;
@@ -467,8 +476,6 @@ class ElementaGame {
 
     const cols = maxX - minX + 1;
     const rows = maxY - minY + 1;
-    const tile = 26;
-    const gap = 3;
     const totalW = cols * tile + (cols - 1) * gap;
     const totalH = rows * tile + (rows - 1) * gap;
     const startX = Math.round((canvas.width - totalW) / 2);
@@ -480,15 +487,27 @@ class ElementaGame {
 
       ctx.fillStyle = meta.cssColor;
       ctx.beginPath();
-      ctx.roundRect(px, py, tile, tile, 6);
+      ctx.roundRect(px, py, tile, tile, radius);
       ctx.fill();
 
-      // Subtle bevel highlight on top-left
       ctx.fillStyle = 'rgba(255, 255, 255, 0.22)';
       ctx.beginPath();
-      ctx.roundRect(px + 2, py + 2, tile - 4, 6, 3);
+      ctx.roundRect(px + 1.5, py + 1.5, tile - 3, Math.max(2, tile * 0.22), Math.max(1.5, radius / 2));
       ctx.fill();
     }
+  }
+
+  #renderNextPreview() {
+    if (!this.nextPiece) {
+      this.dom.nextMeta.textContent = '—';
+    } else {
+      const meta = ELEMENT_META[this.nextPiece.element];
+      const shapeLabel = SHAPE_LABELS[this.nextPiece.shapeKey] ?? this.nextPiece.shapeKey;
+      this.dom.nextMeta.textContent = `${shapeLabel} · ${meta.label}`;
+    }
+
+    this.#drawPieceToCanvas(this.dom.nextCanvas, 26, 3, 6);
+    this.#drawPieceToCanvas(this.dom.mobileNextCanvas, 8, 1.5, 2);
   }
 
   #update(dtMs) {
